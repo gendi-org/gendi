@@ -108,77 +108,26 @@ Use `di.Pass` when calling `di.ApplyPasses`, `cmd.Generate`, `cmd.Run`, or `cmd.
 
 ## Complete Example
 
-See [gendi-example-app](https://github.com/gendi-org/gendi-example-app) (`tools/gendi/`) for a production-ready implementation featuring:
+[gendi-example-app](https://github.com/gendi-org/gendi-example-app) is a real
+service that uses one generator of its own for two containers:
 
-### Custom Pass: Channel Logger
+- [`tools/gendi/main.go`](https://github.com/gendi-org/gendi-example-app/blob/master/tools/gendi/main.go)
+  registers `stdlib.NewSLogPass()` as a pass that always runs, and `expose-all` as a
+  selectable pass.
+- The config of each domain package gives its services a logger with a
+  channel. See the `logger` tag in
+  [`internal/user/gendi.yaml`](https://github.com/gendi-org/gendi-example-app/blob/master/internal/user/gendi.yaml).
+  The pass replaces `@logger` in these services with a logger for the
+  channel.
+- [`cmd/api/main.go`](https://github.com/gendi-org/gendi-example-app/blob/master/cmd/api/main.go)
+  generates the container of the application from
+  [`cmd/api/gendi.yaml`](https://github.com/gendi-org/gendi-example-app/blob/master/cmd/api/gendi.yaml).
+  Only this config marks services public, with aliases for the services that
+  the application uses. The domain configs mark nothing public.
+- [`test/integration/di/gen.go`](https://github.com/gendi-org/gendi-example-app/blob/master/test/integration/di/gen.go)
+  generates a container for the integration tests from the same configs, with
+  `--enable-pass=expose-all`. The tests get a getter for each service, and the
+  container of the application does not change.
 
-Automatically adds structured logging with channel names to method constructors:
-
-```go
-type ChannelLoggerPass struct{}
-
-func (p *ChannelLoggerPass) Name() string {
-    return "channel-logger"
-}
-
-func (p *ChannelLoggerPass) Process(cfg *di.Config) (*di.Config, error) {
-    for id, svc := range cfg.Services {
-        // Only process method constructors
-        if svc.Constructor.Method == "" {
-            continue
-        }
-
-        // Extract service name from ID (e.g., "log.database" → "database")
-        parts := strings.Split(id, ".")
-        if len(parts) < 2 {
-            continue
-        }
-        channel := parts[len(parts)-1]
-
-        // Add channel and channel name as variadic arguments
-        svc.Constructor.Args = append(
-            svc.Constructor.Args,
-            di.Argument{
-                Kind:  di.ArgLiteral,
-                Literal: di.NewStringLiteral("channel"),
-            },
-            di.Argument{
-                Kind:  di.ArgLiteral,
-                Literal: di.NewStringLiteral(channel),
-            },
-        )
-
-        cfg.Services[id] = svc
-    }
-
-    return cfg, nil
-}
-```
-
-### Running the Example
-
-Clone [gendi-example-app](https://github.com/gendi-org/gendi-example-app), then:
-
-```bash
-# Run custom generator
-go run ./tools/gendi --config=./cmd/gendi.yaml --out=./cmd --pkg=main
-
-# Run the application
-go run ./cmd
-```
-
-### Example Output
-
-```
-Config before pass:
-  Services: 2
-  log.database: method constructor with 0 args
-  log.auth: method constructor with 0 args
-
-Config after pass:
-  Services: 2
-  log.database: method constructor with 2 args
-  log.auth: method constructor with 2 args
-
-Generated container with 2 services
-```
+To run it, follow the README of the repository: it starts PostgreSQL in Docker,
+then runs `make generate && make run`.
