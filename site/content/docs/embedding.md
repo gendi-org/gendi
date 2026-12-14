@@ -95,8 +95,8 @@ Custom generator binaries built with `cmd.Run` or `cmd.MustRun` register two typ
 Pass names come from `Name()`. If the same pass name is registered more than once, only the first included pass runs.
 
 `cmd.BuiltinSelectablePasses()` returns the set the stock `gendi` binary
-registers — `stdlib.SLogPass` (`slog`) and `di.ExposeAllPass` (`expose-all`);
-include it in your own selectable list to keep those available:
+registers — `di.ExposeAllPass` (`expose-all`); include it in your own
+selectable list to keep it available:
 
 ```go
 selectablePasses := append(cmd.BuiltinSelectablePasses(), &passes.ValidationPass{})

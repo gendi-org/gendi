@@ -468,9 +468,9 @@ services:
       - { name: "slog", channel: "database" }
 ```
 
-`--enable-pass=slog` already works with the stock `gendi` binary — the pass is
-registered as a built-in selectable pass. Register it yourself only in a custom
-generator, e.g. to make it always run:
+The stock `gendi` binary does not register the pass. A project that uses slog
+registers it in its own generator, the same way a project registers a pass for
+another logging library:
 
 ```go
 import (
@@ -485,13 +485,12 @@ func main() {
     passes := []gendi.Pass{
         &stdlib.SLogPass{},
     }
-    cmd.MustRun(flag.CommandLine, passes, nil)
+    cmd.MustRun(flag.CommandLine, passes, cmd.BuiltinSelectablePasses())
 }
 ```
 
-Passing it as the second parameter instead keeps it opt-in behind
-`--enable-pass=slog`, the same way the stock binary registers it
-(`cmd.BuiltinSelectablePasses`).
+Pass it in the second parameter instead to keep it opt-in behind
+`--enable-pass=slog`.
 
 ## See Also
 

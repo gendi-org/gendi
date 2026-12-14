@@ -352,7 +352,7 @@ resolve passes: --enable-pass: unknown pass "nope"
 ```
 
 Pass names are validated before generation starts. The stock binary ships
-`slog` and `expose-all`; anything else has to be registered by a generator you
+`expose-all`; anything else has to be registered by a generator you
 built yourself — see [Building a Custom Generator](embedding.md).
 
 ## the canonical layout puts alias "x" above its anchor

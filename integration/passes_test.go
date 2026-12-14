@@ -14,8 +14,8 @@ import (
 )
 
 // TestApplyPassesEndToEnd generates, compiles and runs a container built with
-// the built-in SLogPass and ExposeAllPass applied, verifying both passes take
-// effect at runtime.
+// SLogPass and ExposeAllPass applied, verifying both passes take effect at
+// runtime.
 func TestApplyPassesEndToEnd(t *testing.T) {
 	const testDir = "testdata/passes_slog_expose"
 	tmpDir := prepareTestDir(t, testDir)

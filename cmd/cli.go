@@ -10,13 +10,15 @@ import (
 	di "github.com/gendi-org/gendi"
 	"github.com/gendi-org/gendi/pipeline"
 	"github.com/gendi-org/gendi/srcloc"
-	"github.com/gendi-org/gendi/stdlib"
 	"github.com/gendi-org/gendi/yaml"
 )
 
+// BuiltinSelectablePasses returns the selectable passes of the stock binary.
+//
+// The list has no pass for a specific logging library. Such a pass belongs to
+// the project, which registers it in its own generator.
 func BuiltinSelectablePasses() []di.Pass {
 	return []di.Pass{
-		&stdlib.SLogPass{},
 		&di.ExposeAllPass{},
 	}
 }
