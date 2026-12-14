@@ -33,7 +33,7 @@ raised before generation starts:
 |-----------------|--------|
 | `expose-all` | Marks every service public, so each one gets a getter. For test containers — it overrides explicit `public: false` and disables unreachable-service pruning |
 
-The stock binary has no pass for a logging library. `stdlib.SLogPass` and a
+The stock binary has no pass for a logging library. `stdlib.NewSLogPass()` and a
 pass of your own run only in your own generator binary — see
 [Building a Custom Generator](embedding.md).
 

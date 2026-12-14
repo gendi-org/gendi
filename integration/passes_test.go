@@ -26,7 +26,7 @@ func TestApplyPassesEndToEnd(t *testing.T) {
 		t.Fatalf("failed to load config: %v", err)
 	}
 
-	cfg, err = di.ApplyPasses(cfg, []di.Pass{&stdlib.SLogPass{}, &di.ExposeAllPass{}})
+	cfg, err = di.ApplyPasses(cfg, []di.Pass{stdlib.NewSLogPass(), &di.ExposeAllPass{}})
 	if err != nil {
 		t.Fatalf("failed to apply passes: %v", err)
 	}

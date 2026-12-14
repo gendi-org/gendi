@@ -9,14 +9,14 @@ import (
 	"github.com/gendi-org/gendi/srcloc"
 )
 
-func TestSLogPass(t *testing.T) {
+func TestNewSLogPass(t *testing.T) {
 	loc := func(line int) *srcloc.Location { return srcloc.NewLocation("gendi.yaml", line, 7) }
 	loggerArg := di.Argument{Kind: di.ArgServiceRef, Value: "logger"}
 	taggedService := func(tagLoc *srcloc.Location) di.Service {
 		return di.Service{
 			Constructor: di.Constructor{Func: "app.New", Args: []di.Argument{loggerArg}},
 			Tags: []di.ServiceTag{{
-				Name:       "slog",
+				Name:       "logger",
 				Attributes: map[string]any{"channel": "db"},
 				SourceLoc:  tagLoc,
 			}},
@@ -53,7 +53,7 @@ func TestSLogPass(t *testing.T) {
 			name: "ignores a tag without a channel",
 			services: map[string]di.Service{"repo": {
 				Constructor: di.Constructor{Func: "app.New", Args: []di.Argument{loggerArg}},
-				Tags:        []di.ServiceTag{{Name: "slog", Attributes: map[string]any{}}},
+				Tags:        []di.ServiceTag{{Name: "logger", Attributes: map[string]any{}}},
 			}},
 			wantServices: map[string]di.Service{
 				"repo": {Constructor: di.Constructor{Func: "app.New", Args: []di.Argument{loggerArg}}},
@@ -65,7 +65,7 @@ func TestSLogPass(t *testing.T) {
 				"repo":        taggedService(loc(5)),
 				"repo.logger": {Constructor: di.Constructor{Func: "app.NewLogger"}, SourceLoc: loc(9)},
 			},
-			wantErr:  `service "repo": the slog tag adds the service "repo.logger", but the config already has a service with this ID`,
+			wantErr:  `service "repo": the logger tag adds the service "repo.logger", but the config already has a service with this ID`,
 			wantLine: 5,
 		},
 		{
@@ -74,14 +74,14 @@ func TestSLogPass(t *testing.T) {
 				"repo":        taggedService(nil),
 				"repo.logger": {Constructor: di.Constructor{Func: "app.NewLogger"}},
 			},
-			wantErr:  `service "repo": the slog tag adds the service "repo.logger", but the config already has a service with this ID`,
+			wantErr:  `service "repo": the logger tag adds the service "repo.logger", but the config already has a service with this ID`,
 			wantLine: 2,
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := (&SLogPass{}).Process(&di.Config{Services: tt.services})
+			got, err := NewSLogPass().Process(&di.Config{Services: tt.services})
 			if tt.wantErr != "" {
 				var locErr *srcloc.Error
 				if !errors.As(err, &locErr) || locErr.Loc == nil {
