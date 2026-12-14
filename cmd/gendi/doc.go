@@ -1,15 +1,14 @@
 // Command gendi generates a dependency injection container in Go from a YAML
 // configuration.
 //
-// It is the stock generator: the compiler passes shipped with GenDI and
-// nothing else. A project that needs passes of its own builds an equivalent
-// binary around [github.com/gendi-org/gendi/cmd.Run] and keeps the same flags
-// and diagnostics.
+// It is the stock generator: the built-in passes of GenDI and nothing else.
+// A project copies its main.go to tools/gendi/main.go, records it with
+// "go get -tool ./tools/gendi" and later adds its own passes there. The
+// Getting Started page shows this file, and a test keeps the two equal.
 //
-// Install it as a tool dependency and run it through go generate:
+// To try GenDI without a generator of your own:
 //
-//	go get -tool github.com/gendi-org/gendi/cmd/gendi
-//	go tool gendi --config=gendi.yaml --out=./di --pkg=di
+//	go run github.com/gendi-org/gendi/cmd/gendi@latest --config=gendi.yaml --out=./di --pkg=di
 //
 // The flags are documented at https://gendi.dev/docs/cli/
 package main

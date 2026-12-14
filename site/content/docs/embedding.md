@@ -1,16 +1,16 @@
 ---
 title: Building a Custom Generator
 weight: 7
-description: "Building your own generator binary around cmd.Run, so your passes run with the same flags, validation and diagnostics as the stock one."
+description: "The generator of your own project: a small main package around cmd.MustRun, recorded as a go tool, where your compiler passes run with the flags and diagnostics of the stock one."
 ---
 
-Passes only run inside a generator binary that registers them. The stock
-`gendi` binary registers the built-in ones; to add your own, build a
-generator of your own around `cmd.Run`.
+Passes only run inside a generator binary that registers them. GenDI
+recommends a generator of your own in every project, built around `cmd.Run` or
+`cmd.MustRun`. [Getting Started](_index.md) starts with one. When you add a
+pass later, you change one file and keep the same commands. The stock `gendi`
+command is this generator without passes of your own.
 
 ## Building a Custom Generator
-
-To use custom passes, create a custom generator binary:
 
 ### 1. Create Generator Package
 
@@ -20,53 +20,53 @@ package main
 
 import (
     "flag"
-    "fmt"
-    "os"
 
     di "github.com/gendi-org/gendi"
     "github.com/gendi-org/gendi/cmd"
+    "github.com/gendi-org/gendi/modules/zap"
     "github.com/myapp/internal/passes"
 )
 
 func main() {
-    // Define always-included custom passes
-    customPasses := []di.Pass{
+    // Passes that always run
+    always := []di.Pass{
+        zap.NewNamedLoggerPass(),
         &passes.AutoTagPass{},
     }
 
-    // Define selectable passes (filtered by --enable-pass flag)
-    selectablePasses := []di.Pass{
-        &passes.ValidationPass{},
-    }
+    // Passes that run only with --enable-pass
+    selectablePasses := append(cmd.BuiltinSelectablePasses(), &passes.ValidationPass{})
 
-    // Run gendi with custom passes
-    if err := cmd.Run(flag.CommandLine, customPasses, selectablePasses); err != nil {
-        fmt.Fprintf(os.Stderr, "%v\n", err)
-        os.Exit(1)
-    }
+    cmd.MustRun(flag.CommandLine, always, selectablePasses)
 }
 ```
 
-### 2. Run Custom Generator
+### 2. Record It as a Tool
 
 ```bash
-# Build custom generator
-go build -o bin/gendi ./tools/gendi
+go get -tool ./tools/gendi
+```
 
-# Run custom generator (AutoTagPass always runs)
-./bin/gendi --config=gendi.yaml --out=./di --pkg=di
+The command adds the line `tool <module>/tools/gendi` to `go.mod`, and GenDI as
+a dependency. After it, `go tool gendi` builds and runs your generator:
+
+```bash
+# AutoTagPass always runs
+go tool gendi --config=gendi.yaml --out=./di --pkg=di
 
 # Enable ValidationPass via flag
-./bin/gendi --config=gendi.yaml --out=./di --pkg=di --enable-pass=validation
-
-# Or use go run
-go run ./tools/gendi --config=gendi.yaml --out=./di --pkg=di
+go tool gendi --config=gendi.yaml --out=./di --pkg=di --enable-pass=validation
 ```
+
+The go command keeps the binary in its build cache, and rebuilds it when the
+code of a pass changes. Do not give the generator its own `go.mod`. GenDI finds
+the modules of your configs through the `go.mod` of the module that holds
+them, and the requirements of the generator must be in the same file.
 
 ### 3. Integrate with go:generate
 
 ```go
-//go:generate go run ./tools/gendi --config=gendi.yaml --out=./di --pkg=di
+//go:generate go tool gendi --config=gendi.yaml --out=./di --pkg=di
 ```
 
 ### 4. Format Configs
@@ -76,10 +76,10 @@ subcommand of the stock binary. You do not change `main.go` for it:
 
 ```bash
 # List the configs whose layout differs from the canonical layout
-go run ./tools/gendi fmt -l $(git ls-files '*gendi.yaml')
+go tool gendi fmt -l $(git ls-files '*gendi.yaml')
 
 # Format them in place
-go run ./tools/gendi fmt -w $(git ls-files '*gendi.yaml')
+go tool gendi fmt -w $(git ls-files '*gendi.yaml')
 ```
 
 The flags and the canonical layout are on the [CLI page](cli.md#format-configs).

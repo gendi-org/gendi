@@ -61,9 +61,6 @@ routine:
 
 ```bash
 go tool gendi fmt [flags] [file ...]
-
-# The same subcommand in a custom generator
-go run ./tools/gendi fmt [flags] [file ...]
 ```
 
 A [custom generator](embedding.md) built around `cmd.Run` has the `fmt`

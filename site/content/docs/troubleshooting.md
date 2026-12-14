@@ -339,9 +339,9 @@ generate: /path/to/myapp/gendi.yaml:6:12: service "greeter" tag "greeters": tags
 
 A configuration that declares any tag needs the `github.com/gendi-org/gendi`
 module to be resolvable *from the module being generated into*, because tagged
-collections are desugared to `stdlib.MakeSeq2` during analysis. Installing
-GenDI as a tool dependency satisfies this; running a prebuilt binary against a
-module that does not require GenDI does not.
+collections are desugared to `stdlib.MakeSeq2` during analysis. A generator of
+your own in that module satisfies this, because it requires GenDI; running a
+prebuilt binary against a module that does not require GenDI does not.
 
 The position is the first place in the configuration that uses a tag.
 

@@ -231,11 +231,14 @@ asserted on, never diffed against a checked-in copy:
 - `integration/docs_readme_test.go`: `TestDocsReadme` generates a container
   from the README's own quick-start YAML and checks that every getter its Go
   snippet calls exists. The README block is the input, not a copy to keep in
-  step
+  step. Its `tools/gendi/main.go` listing must equal `cmd/gendi/main.go`
 - `integration/docs_tour_test.go`: `TestDocsTour` reads the Getting Started
   page and checks every Go listing on it against the `docs_tour` fixture —
   source listings against the fixture's files, generated listings against the
-  containers the fixture's two configs emit. It is what keeps the walkthrough
+  containers the fixture's two configs emit. The `tools/gendi/main.go` listing
+  is checked against `cmd/gendi/main.go`: the generator that the page tells
+  the reader to write is the stock command, so a change to one of them must
+  change the other. It is what keeps the walkthrough
   from becoming fiction, so do not weaken it into a substring smoke test; it
   also fails when the page loses its listings, to stop the guard from passing
   on nothing

@@ -18,14 +18,18 @@ const docsTourOutput = "Hello, world!\nHola, world!\n"
 const docsTourPage = "../site/content/docs/_index.md"
 
 // docsTourSources maps the path in a listing's leading comment on the page to
-// the fixture file that listing must equal.
+// the file that listing must equal. TestDocsReadme uses it too.
 //
 // The page's main.go is deliberately absent: it imports the container from a
 // separate `di` package, while the fixture keeps the container in package main
 // because that is what the integration harness generates. Its behaviour is
 // covered instead by TestWorkflow asserting docsTourOutput.
+//
+// The generator on the page is the stock command of this repository, so the
+// listing is compiled with the repository and cannot fall out of date.
 var docsTourSources = map[string]string{
-	"greet/greet.go": "testdata/docs_tour/greet/greet.go",
+	"greet/greet.go":      "testdata/docs_tour/greet/greet.go",
+	"tools/gendi/main.go": "../cmd/gendi/main.go",
 }
 
 var goBlockRe = regexp.MustCompile("(?s)```go\n(.*?)```")
@@ -58,15 +62,7 @@ func TestDocsTour(t *testing.T) {
 		block := strings.Trim(match[1], "\n")
 
 		if path, ok := docsTourSourcePath(block); ok {
-			want, err := os.ReadFile(docsTourSources[path])
-			if err != nil {
-				t.Fatalf("read fixture %s: %v", docsTourSources[path], err)
-			}
-
-			if block != strings.Trim(string(want), "\n") {
-				t.Errorf("listing for %s on %s differs from the fixture file %s",
-					path, docsTourPage, docsTourSources[path])
-			}
+			checkDocsSourceListing(t, docsTourPage, path, block)
 
 			sources++
 
@@ -92,7 +88,7 @@ func TestDocsTour(t *testing.T) {
 
 	// Guard the guard: if the page loses its listings, this test must not
 	// silently start passing on nothing.
-	if sources < 1 || generated < 3 {
+	if sources < 2 || generated < 3 {
 		t.Errorf("too few listings checked (%d source, %d generated) — has the "+
 			"walkthrough been rewritten without updating this test?",
 			sources, generated)
@@ -110,6 +106,26 @@ func docsTourSourcePath(block string) (string, bool) {
 	}
 
 	return path, true
+}
+
+// checkDocsSourceListing reports an error when a listing on page differs from
+// the file that docsTourSources maps its path to. The comparison ignores the
+// leading path comment on both sides.
+func checkDocsSourceListing(t *testing.T, page, path, block string) {
+	t.Helper()
+
+	want, err := os.ReadFile(docsTourSources[path])
+	if err != nil {
+		t.Fatalf("read fixture %s: %v", docsTourSources[path], err)
+	}
+
+	header := "// " + path + "\n"
+	got := strings.TrimPrefix(block, header)
+	wantBody := strings.TrimPrefix(strings.Trim(string(want), "\n"), header)
+	if got != wantBody {
+		t.Errorf("listing for %s on %s differs from the fixture file %s",
+			path, page, docsTourSources[path])
+	}
 }
 
 // isGeneratedListing reports whether a listing claims to be generated code.

@@ -28,16 +28,41 @@ dependency cycles. Those are reported with the offending line and a caret.
 
 ## CLI
 
+Each project builds its own generator, a `main` package in the module:
+
+```go
+// tools/gendi/main.go
+package main
+
+import (
+	"flag"
+
+	"github.com/gendi-org/gendi/cmd"
+)
+
+func main() {
+	cmd.MustRun(flag.CommandLine, nil, cmd.BuiltinSelectablePasses())
+}
+```
+
 ```bash
-go get -tool github.com/gendi-org/gendi/cmd/gendi   # once, per module
+go get -tool ./tools/gendi   # once, per module
 go tool gendi --config=gendi.yaml --out=./di --pkg=di
 ```
+
+The second argument of `cmd.MustRun` holds the passes that always run, the
+third the passes that `--enable-pass` selects. The stock binary selects only
+`expose-all`. The project registers the pass for its logging library:
+`stdlib.NewSLogPass()` or `zap.NewNamedLoggerPass()` from
+`github.com/gendi-org/gendi/modules/zap`. Each gives a service with the tag
+`logger` and a `channel` attribute its own logger in place of `@logger`.
+Do not give the generator its own `go.mod`.
 
 Flags: `--config`, `--out`, `--pkg`, `--container`, `--build-tags`, `--enable-pass`, `--verbose`.
 
 `go tool gendi fmt [-l] [-w] [-d] [file ...]` formats config files in the
-canonical layout, like gofmt. A custom generator built around `cmd.Run` has
-the same subcommand: `go run ./tools/gendi fmt ...`. `-l` lists the files that
+canonical layout, like gofmt. Each generator built around `cmd.Run` has
+this subcommand. `-l` lists the files that
 change, `-w` writes them, `-d` prints a diff; with no flag it prints the
 result, and with no file it reads the standard input. It does not follow `imports`. It changes only the
 layout and keeps each comment. The layout:
