@@ -114,6 +114,11 @@ The module is located through the `go.mod` graph (including `replace`
 directives) and the named file is loaded from it. A module import must name a
 file or glob explicitly — a bare module path is an error.
 
+The module must be a requirement in `go.mod`. `go mod tidy` keeps a module only
+when a package of your module imports a package of it. For a module that holds
+only wiring, import its package in your generator — see
+[A module with only wiring](../library-wiring.md#a-module-with-only-wiring).
+
 Publishing such a file from a library of your own has conventions of its own —
 see [Shipping Wiring in a Library](../library-wiring.md).
 

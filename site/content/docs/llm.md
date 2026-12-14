@@ -110,6 +110,12 @@ The `method` field takes no `$this` — it addresses a service, not a package. A
 outside a Go module cannot use `$this`: generation fails with
 `resolve $this: no go.mod found` at the value.
 
+A module import (`example.com/lib/gendi.yaml`) needs the module in `go.mod`.
+`go mod tidy` removes a module that no package imports, and then generation
+fails with `module example.com/lib/gendi.yaml not found`. For a module that
+holds only a `gendi.yaml`, give it a `doc.go` and add `import _ "example.com/lib"`
+to `tools/gendi/main.go`.
+
 Imports support `exclude`:
 ```yaml
 imports:

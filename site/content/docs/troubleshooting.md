@@ -181,6 +181,29 @@ The position is the first place in the configuration that references the
 package. Other places can reference the same package. When the package exists
 but does not compile, the message shows the compiler error instead.
 
+## module example.com/zapwiring/gendi.yaml not found
+
+```
+/path/to/myapp/gendi.yaml:2:5: load config: resolve import "example.com/zapwiring/gendi.yaml": module example.com/zapwiring/gendi.yaml not found
+1 | imports:
+2 |   - example.com/zapwiring/gendi.yaml
+        ^
+3 | 
+4 | services:
+5 |   logger:
+6 |     alias: "zapwiring.logger"
+```
+
+No module in the `go.mod` of the importing config provides the path. The
+message names the whole import, not only the module. These are the causes:
+
+- The module is not in `go.mod`. Add it with `go get`.
+- `go mod tidy` removed it, because no package of your module imports a package
+  of it. This happens to a module that holds only a `gendi.yaml`. Import its
+  package in your generator — see
+  [A module with only wiring](library-wiring.md#a-module-with-only-wiring).
+- The import path has a typo.
+
 ## resolve $this: no go.mod found
 
 ```

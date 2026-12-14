@@ -139,10 +139,96 @@ In a split config, write the package path out in full — which is what
 ### What the consumer needs
 
 - the library as a normal module dependency, so the import resolves through
-  `go.mod`
+  `go.mod`. If no package of the consumer imports a package of the library,
+  see [A module with only wiring](#a-module-with-only-wiring)
 - the `github.com/gendi-org/gendi` module itself, if any config in the graph
   declares a tag — see
   [Troubleshooting](troubleshooting.md#no-required-module-provides-package-githubcomgendi-orggendistdlib)
+
+## A module with only wiring
+
+The wiring can live apart from the code that it calls. For example, a module of
+your organization holds a `gendi.yaml` for zap, and every service of your
+organization imports it, so that nobody copies the same file. The module has no
+code that the container calls:
+
+```
+zapwiring/
+├── go.mod
+├── doc.go
+└── gendi.yaml
+```
+
+```yaml
+# gendi.yaml
+services:
+  zapwiring.logger:
+    constructor:
+      func: "go.uber.org/zap.NewProduction"
+```
+
+```yaml
+# the gendi.yaml of the consumer
+imports:
+  - "example.com/zapwiring/gendi.yaml"
+
+services:
+  logger:
+    alias: "zapwiring.logger"
+    public: true
+```
+
+The generated container calls zap, not the module. If no package of the
+consumer imports a package of the module, `go mod tidy` removes the module from
+`go.mod`, and the next generation fails:
+
+```
+/path/to/myapp/gendi.yaml:2:5: load config: resolve import "example.com/zapwiring/gendi.yaml": module example.com/zapwiring/gendi.yaml not found
+1 | imports:
+2 |   - example.com/zapwiring/gendi.yaml
+        ^
+3 | 
+4 | services:
+5 |   logger:
+6 |     alias: "zapwiring.logger"
+```
+
+Two things keep the module in `go.mod`:
+
+1. The module has a Go package in the directory of its `gendi.yaml`. A
+   `doc.go` with only a package clause is sufficient:
+
+   ```go
+   // Package zapwiring holds only the gendi.yaml that wires zap.
+   package zapwiring
+   ```
+
+2. The generator of the consumer imports this package:
+
+   ```go
+   package main
+
+   import (
+       "flag"
+
+       "github.com/gendi-org/gendi/cmd"
+
+       // The module holds only a gendi.yaml. The import keeps it in go.mod.
+       _ "example.com/zapwiring"
+   )
+
+   func main() {
+       cmd.MustRun(flag.CommandLine, nil, cmd.BuiltinSelectablePasses())
+   }
+   ```
+
+Only the generator links the package. The program that uses the container does
+not import it. A module that also holds compiler passes needs no blank import:
+the generator imports it to register the passes, as with
+[modules/zap](https://github.com/gendi-org/gendi/blob/master/modules/zap/README.md).
+
+The same applies to a library that wires its own code: if pruning removes all
+of its services from the container, no package imports the library any more.
 
 ## What this is not
 
