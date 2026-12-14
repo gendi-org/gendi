@@ -123,6 +123,7 @@ site is a rendering of them, never a second copy.
 | Changed generated container API | `site/content/docs/design.md`, the pasted listings in `site/content/docs/_index.md`, `site/content/docs/llm.md`, README if it appears in the quick start |
 | Changed the text of a generation error | `site/content/docs/troubleshooting.md` — paste the new message from a failing run, not a paraphrase |
 | New service or parameter in `stdlib/gendi.yaml` | `stdlib/README.md` (service section and parameter table — never the YAML itself) |
+| New or changed pass in `modules/<library>/` | `modules/<library>/README.md` |
 | Changed import resolution or sandboxing | `site/content/docs/configuration/imports.md`, `site/content/docs/llm.md` if it touches `exclude` or import forms |
 | New repository convention or prohibition | this file, not a page under `site/content/` |
 
@@ -203,6 +204,13 @@ repository `github.com/gendi-org/gendi-example-app`.
 - Keep the public API surface of the runtime packages small: `Provider` and
   `Caster` are the extension points, and `Resolver` is deliberately a
   concrete facade rather than an interface.
+- `modules/<library>/` holds the passes for one third-party library, for
+  example `modules/zap`. A pass there does not import that library: it only
+  writes calls to it into the config. Then the library stays out of the
+  `go.mod` of GenDI. A module that must import its library needs its own
+  `go.mod`, like `site/` and `schematest/`.
+- The stock binary registers no pass for a specific library.
+  `cmd.BuiltinSelectablePasses` holds only passes that apply to any project.
 
 ## Testing Strategy
 

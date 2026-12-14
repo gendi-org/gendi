@@ -255,8 +255,10 @@ What the pass guarantees:
 - The new service is not shared, and its errors point at the tag
 - The result does not depend on the order of the services
 
-`stdlib.NewSLogPass` returns this pass for `log/slog`. See
-[stdlib/README.md](https://github.com/gendi-org/gendi/blob/master/stdlib/README.md#newslogpass).
+`stdlib.NewSLogPass` returns this pass for `log/slog`, and `zap.NewNamedLoggerPass` from
+`github.com/gendi-org/gendi/modules/zap` returns this pass for zap. See
+[stdlib/README.md](https://github.com/gendi-org/gendi/blob/master/stdlib/README.md#newslogpass)
+and [modules/zap/README.md](https://github.com/gendi-org/gendi/blob/master/modules/zap/README.md).
 
 ### Adding Logging to Services
 
