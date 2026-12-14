@@ -183,7 +183,8 @@ consumer imports a package of the module, `go mod tidy` removes the module from
 `go.mod`, and the next generation fails:
 
 ```
-/path/to/myapp/gendi.yaml:2:5: load config: resolve import "example.com/zapwiring/gendi.yaml": module example.com/zapwiring/gendi.yaml not found
+/path/to/myapp/gendi.yaml:2:5: load config: resolve import "example.com/zapwiring/gendi.yaml": no module required by /path/to/myapp/go.mod provides it; to add it:
+	go get example.com/zapwiring
 1 | imports:
 2 |   - example.com/zapwiring/gendi.yaml
         ^

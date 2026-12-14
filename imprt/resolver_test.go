@@ -725,7 +725,7 @@ func TestResolverMemoizesModuleResolution(t *testing.T) {
 	// every import entry sharing the prefix re-runs the failing `go list`.
 	negatives := 0
 	for _, lookup := range resolver.moduleDirs {
-		if !lookup.ok {
+		if lookup.err != nil {
 			negatives++
 		}
 	}
@@ -742,6 +742,81 @@ func TestResolverMemoizesModuleResolution(t *testing.T) {
 	}
 	if len(resolver.moduleDirs) != cached {
 		t.Fatalf("module cache grew from %d to %d for another directory in the same module", cached, len(resolver.moduleDirs))
+	}
+}
+
+// A module import that no module of the go.mod graph provides names the go.mod
+// and the go get command for the directory of the file. Any other failure of
+// the go command reaches the user as the go command reported it.
+func TestResolveImportModuleErrors(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name     string
+		goMod    string
+		local    string
+		pattern  string
+		wantErr  []string
+		denyText string
+	}{
+		{
+			name:    "file",
+			goMod:   "module example.com/app\n",
+			pattern: "example.com/wiring/gendi.yaml",
+			wantErr: []string{"no module required by ", "go.mod provides it; to add it:\n\tgo get example.com/wiring"},
+		},
+		{
+			name:    "glob",
+			goMod:   "module example.com/app\n",
+			pattern: "example.com/lib/services/*.yaml",
+			wantErr: []string{"\tgo get example.com/lib/services"},
+		},
+		{
+			name:     "recursive glob",
+			goMod:    "module example.com/app\n",
+			pattern:  "example.com/lib/**/gendi.yaml",
+			wantErr:  []string{"\tgo get example.com/lib"},
+			denyText: "go get example.com/lib/",
+		},
+		{
+			name:    "the same spelling exists locally",
+			goMod:   "module example.com/app\n",
+			local:   "example.com/wiring/gendi.yaml",
+			pattern: "example.com/wiring/gendi.yaml",
+			wantErr: []string{"\tgo get example.com/wiring\nfor a local directory, use \"./example.com/wiring/gendi.yaml\""},
+		},
+		{
+			name:     "go.mod that does not parse",
+			goMod:    "module example.com/app\n\nrequire (\n",
+			pattern:  "example.com/wiring/gendi.yaml",
+			wantErr:  []string{"errors parsing go.mod"},
+			denyText: "no module required by",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			root := t.TempDir()
+			writeFile(t, filepath.Join(root, "go.mod"), tt.goMod)
+			if tt.local != "" {
+				writeFile(t, filepath.Join(root, tt.local), "x: 1")
+			}
+
+			_, err := newTestResolver(t, root).ResolveImport(root, tt.pattern, nil)
+			if err == nil {
+				t.Fatal("expected an error")
+			}
+			for _, want := range tt.wantErr {
+				if !strings.Contains(err.Error(), want) {
+					t.Errorf("error %q does not contain %q", err, want)
+				}
+			}
+			if tt.denyText != "" && strings.Contains(err.Error(), tt.denyText) {
+				t.Errorf("error %q contains %q", err, tt.denyText)
+			}
+		})
 	}
 }
 

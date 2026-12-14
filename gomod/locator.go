@@ -8,6 +8,9 @@
 package gomod
 
 import (
+	"bytes"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -26,10 +29,18 @@ func NewLocator(baseDir string) *Locator {
 	return &Locator{BaseDir: baseDir}
 }
 
+// ErrUnknownModule reports that the go.mod graph of the base directory has no
+// module with the requested path.
+var ErrUnknownModule = errors.New("not a known dependency")
+
 // FindModuleDir returns the directory for the given module path. It first
 // checks whether modulePath is the module containing BaseDir, then falls back
 // to "go list" from BaseDir — resolution is a pure function of BaseDir and
 // its go.mod graph, never of the process working directory.
+//
+// The error wraps ErrUnknownModule when the go.mod graph has no such module.
+// Any other error means that the go command could not answer: a go.mod that
+// does not parse, or a known module that it cannot download.
 func (l *Locator) FindModuleDir(modulePath string) (string, error) {
 	if dir, modPath, ok := FindModuleRoot(l.BaseDir); ok && modPath == modulePath {
 		return dir, nil
@@ -37,26 +48,47 @@ func (l *Locator) FindModuleDir(modulePath string) (string, error) {
 	return l.findModuleDirViaGoList(modulePath)
 }
 
-// findModuleDirViaGoList uses "go list" to find the module directory.
+// findModuleDirViaGoList uses "go list" to find the module directory. With
+// -e, the go command reports a failure of the module in the Error field, and
+// fails as a whole only when it cannot load the go.mod graph.
 func (l *Locator) findModuleDirViaGoList(modulePath string) (string, error) {
-	cmd := exec.Command("go", "list", "-m", "-f", "{{.Dir}}", modulePath)
+	cmd := exec.Command("go", "list", "-m", "-e", "-json", modulePath)
 	cmd.Dir = l.BaseDir
 	out, err := cmd.Output()
 	if err != nil {
 		if exitErr, ok := err.(*exec.ExitError); ok {
-			msg := strings.TrimSpace(string(exitErr.Stderr))
-			if msg == "" {
-				return "", err
+			if msg := strings.TrimSpace(string(exitErr.Stderr)); msg != "" {
+				return "", fmt.Errorf("go list -m %s in %s: %s", modulePath, l.BaseDir, msg)
 			}
-			return "", fmt.Errorf("%s", msg)
 		}
-		return "", err
+		return "", fmt.Errorf("go list -m %s in %s: %w", modulePath, l.BaseDir, err)
 	}
-	dir := strings.TrimSpace(string(out))
-	if dir == "" {
-		return "", fmt.Errorf("go list returned empty module dir for %s", modulePath)
+
+	// For a path inside a module of the graph, the go command prints nothing.
+	if len(bytes.TrimSpace(out)) == 0 {
+		return "", fmt.Errorf("module %s: %w", modulePath, ErrUnknownModule)
 	}
-	return dir, nil
+
+	var mod struct {
+		Version string
+		Dir     string
+		Error   *struct{ Err string }
+	}
+	if err := json.Unmarshal(out, &mod); err != nil {
+		return "", fmt.Errorf("decode go list -m %s: %w", modulePath, err)
+	}
+	if mod.Dir != "" {
+		return mod.Dir, nil
+	}
+	if mod.Error != nil {
+		// Only a module of the go.mod graph has a version. The main module and
+		// the modules of a workspace have none, but they always have a Dir.
+		if mod.Version == "" {
+			return "", fmt.Errorf("module %s: %w", modulePath, ErrUnknownModule)
+		}
+		return "", fmt.Errorf("module %s@%s: %s", modulePath, mod.Version, mod.Error.Err)
+	}
+	return "", fmt.Errorf("go list returned empty module dir for %s", modulePath)
 }
 
 // FindModuleRoot searches upward from startDir to find a go.mod file.

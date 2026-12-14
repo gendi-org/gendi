@@ -181,10 +181,11 @@ The position is the first place in the configuration that references the
 package. Other places can reference the same package. When the package exists
 but does not compile, the message shows the compiler error instead.
 
-## module example.com/zapwiring/gendi.yaml not found
+## no module required by /path/to/myapp/go.mod provides it
 
 ```
-/path/to/myapp/gendi.yaml:2:5: load config: resolve import "example.com/zapwiring/gendi.yaml": module example.com/zapwiring/gendi.yaml not found
+/path/to/myapp/gendi.yaml:2:5: load config: resolve import "example.com/zapwiring/gendi.yaml": no module required by /path/to/myapp/go.mod provides it; to add it:
+	go get example.com/zapwiring
 1 | imports:
 2 |   - example.com/zapwiring/gendi.yaml
         ^
@@ -194,15 +195,20 @@ but does not compile, the message shows the compiler error instead.
 6 |     alias: "zapwiring.logger"
 ```
 
-No module in the `go.mod` of the importing config provides the path. The
-message names the whole import, not only the module. These are the causes:
+No module of the `go.mod` that the message names provides the imported path.
+That `go.mod` belongs to the module of the importing config. The `go get`
+command in the message names the directory of the imported file. The go
+command finds the module of a package in this directory. These are the causes:
 
-- The module is not in `go.mod`. Add it with `go get`.
+- The module is not in `go.mod`. Run the `go get` command from the message.
 - `go mod tidy` removed it, because no package of your module imports a package
   of it. This happens to a module that holds only a `gendi.yaml`. Import its
   package in your generator — see
   [A module with only wiring](library-wiring.md#a-module-with-only-wiring).
 - The import path has a typo.
+
+When the go command cannot read `go.mod` or cannot download a module of it, the
+message shows the error of the go command instead.
 
 ## resolve $this: no go.mod found
 
