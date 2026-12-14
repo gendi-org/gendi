@@ -102,8 +102,23 @@ func Generate(cfg Config, passes []di.Pass) error {
 	return nil
 }
 
-// Run executes the full GenDI workflow with compiler passes
+// Run executes the full GenDI workflow with compiler passes. When the first
+// argument is "fmt", it runs the fmt subcommand instead, with its own flags.
 func Run(flags *flag.FlagSet, passes, selectablePasses []di.Pass) error {
+	if len(os.Args) > 1 && os.Args[1] == "fmt" {
+		var cfg FormatConfig
+		fmtFlags := flag.NewFlagSet("fmt", flag.ExitOnError)
+		fmtFlags.Usage = func() {
+			_, _ = fmt.Fprintln(fmtFlags.Output(), "usage: gendi fmt [flags] [file ...]")
+			fmtFlags.PrintDefaults()
+		}
+		cfg.RegisterFlags(fmtFlags)
+		if err := fmtFlags.Parse(os.Args[2:]); err != nil {
+			return fmt.Errorf("parse flags: %w", err)
+		}
+		return Format(cfg, fmtFlags.Args(), os.Stdin, os.Stdout)
+	}
+
 	var cfg Config
 	cfg.RegisterFlags(flags)
 

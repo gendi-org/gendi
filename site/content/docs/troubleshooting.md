@@ -354,3 +354,24 @@ resolve passes: --enable-pass: unknown pass "nope"
 Pass names are validated before generation starts. The stock binary ships
 `slog` and `expose-all`; anything else has to be registered by a generator you
 built yourself — see [Building a Custom Generator](embedding.md).
+
+## the canonical layout puts alias "x" above its anchor
+
+```
+/path/to/myapp/gendi.yaml:4:6: the canonical layout puts alias "a" above its anchor
+1 | services:
+2 |   a: &a {constructor: {func: x.New}}
+3 | parameters:
+4 |   p: *a
+         ^
+```
+
+`gendi fmt` puts the sections and the fields of a service in a fixed order.
+In this config, the fixed order puts `parameters` above `services`, so the
+alias `*a` goes above the anchor `&a`. YAML reads an alias only after its
+anchor, so the formatted text would have an error. `fmt` reports the alias
+and does not change the file.
+
+Move the anchor to the entry that comes first in the
+[canonical layout](cli.md#the-canonical-layout), or write the value two times
+and remove the anchor.

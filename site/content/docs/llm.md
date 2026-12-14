@@ -35,6 +35,23 @@ go tool gendi --config=gendi.yaml --out=./di --pkg=di
 
 Flags: `--config`, `--out`, `--pkg`, `--container`, `--build-tags`, `--enable-pass`, `--verbose`.
 
+`go tool gendi fmt [-l] [-w] [-d] [file ...]` formats config files in the
+canonical layout, like gofmt. A custom generator built around `cmd.Run` has
+the same subcommand: `go run ./tools/gendi fmt ...`. `-l` lists the files that
+change, `-w` writes them, `-d` prints a diff; with no flag it prints the
+result, and with no file it reads the standard input. It does not follow `imports`. It changes only the
+layout and keeps each comment. The layout:
+
+- sections in the order `imports`, `parameters`, `tags`, `services`;
+- `_default` first; services and parameters otherwise keep their order;
+- service fields in the order `alias`, `decorates`, `decoration_priority`,
+  `type`, `constructor`, `shared`, `public`, `autoconfigure`, `tags`;
+  `func`/`method` before `args`;
+- block style, 2 spaces of indent, strings in double quotes;
+- each tag of a service on one line: `- "name"`, or
+  `- { name: "name", attr: value }`;
+- one blank line between services, none inside a service.
+
 ## YAML Syntax
 
 GenDI rejects unknown fields in configuration objects and reports the

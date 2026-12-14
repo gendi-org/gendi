@@ -8,16 +8,19 @@ import (
 	"testing"
 
 	"github.com/gendi-org/gendi/cmd"
+	"github.com/gendi-org/gendi/xmaps"
 )
 
 const docsCLIPage = "../site/content/docs/cli.md"
 
-// A table row: | `--name type` | description | notes |
-var flagRowRe = regexp.MustCompile("(?m)^\\| `--([a-z-]+)[^`]*` \\| ([^|]*?) \\|")
+// A table row: | `--name type` | description | notes |, or | `-n` | ... for
+// the flags of fmt.
+var flagRowRe = regexp.MustCompile("(?m)^\\| `(--?)([a-z-]+)[^`]*` \\| ([^|]*?) \\|")
 
-// TestDocsCLI keeps the CLI page's flag table in step with the flags the
-// generator actually registers — the table is the only place the flags are
-// documented, and nothing else would notice a renamed or forgotten one.
+// TestDocsCLI keeps the flag tables of the CLI page in step with the flags
+// that the generator and its fmt subcommand register. The tables are the only
+// place where the flags have documentation, and nothing else would notice a
+// renamed or forgotten one.
 //
 // The description column must be the flag's usage string verbatim; anything
 // the page wants to add goes in the third column.
@@ -27,60 +30,96 @@ func TestDocsCLI(t *testing.T) {
 		t.Fatalf("read %s: %v", docsCLIPage, err)
 	}
 
-	// Only the flag table, which precedes the first subheading. The page has a
-	// second table further down, keyed by pass name rather than flag.
-	table, _, _ := strings.Cut(string(page), "\n## ")
-
-	documented := map[string]string{}
-	for _, m := range flagRowRe.FindAllStringSubmatch(table, -1) {
-		documented[m[1]] = strings.TrimSpace(m[2])
+	tests := []struct {
+		name string
+		// section is the heading of the section that holds the table, ""
+		// for the start of the page.
+		section  string
+		register func(*flag.FlagSet)
+	}{
+		{
+			name:     "generator",
+			register: (&cmd.Config{}).RegisterFlags,
+		},
+		{
+			name:     "fmt",
+			section:  "Format Configs",
+			register: (&cmd.FormatConfig{}).RegisterFlags,
+		},
 	}
 
-	fs := flag.NewFlagSet("gendi", flag.ContinueOnError)
-	(&cmd.Config{}).RegisterFlags(fs)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// The text from the heading to the next heading of the same level.
+			// The generator section has a second table further down, keyed by
+			// pass name rather than flag.
+			text := string(page)
+			if tt.section != "" {
+				_, after, ok := strings.Cut(text, "\n## "+tt.section+"\n")
+				if !ok {
+					t.Fatalf("%s has no section %q", docsCLIPage, tt.section)
+				}
+				text = after
+			}
+			table, _, _ := strings.Cut(text, "\n## ")
 
-	registered := map[string]*flag.Flag{}
-	fs.VisitAll(func(f *flag.Flag) { registered[f.Name] = f })
+			documented := map[string]string{}
+			rows := map[string]string{}
+			for _, m := range flagRowRe.FindAllStringSubmatch(table, -1) {
+				documented[m[2]] = strings.TrimSpace(m[3])
+				rows[m[2]] = rowFor(table, m[1]+m[2])
+			}
 
-	for name, f := range registered {
-		desc, ok := documented[name]
-		if !ok {
-			t.Errorf("flag --%s is registered but missing from %s", name, docsCLIPage)
+			fs := flag.NewFlagSet(tt.name, flag.ContinueOnError)
+			tt.register(fs)
 
-			continue
-		}
+			registered := map[string]*flag.Flag{}
+			fs.VisitAll(func(f *flag.Flag) { registered[f.Name] = f })
 
-		if desc != f.Usage {
-			t.Errorf("flag --%s is described as %q, but its usage string is %q",
-				name, desc, f.Usage)
-		}
+			for _, name := range xmaps.OrderedKeys(registered) {
+				f := registered[name]
+				desc, ok := documented[name]
+				if !ok {
+					t.Errorf("flag %s is registered but missing from %s", name, docsCLIPage)
 
-		// A meaningful default belongs in the row, so a reader does not have to
-		// run the binary to find it. Booleans default to false and say nothing.
-		if f.DefValue != "" && f.DefValue != "false" &&
-			!strings.Contains(rowFor(string(page), name), f.DefValue) {
-			t.Errorf("flag --%s defaults to %q, which its row does not mention",
-				name, f.DefValue)
-		}
-	}
+					continue
+				}
 
-	for name := range documented {
-		if _, ok := registered[name]; !ok {
-			t.Errorf("%s documents --%s, which the generator does not register",
-				docsCLIPage, name)
-		}
-	}
+				if desc != f.Usage {
+					t.Errorf("flag %s is described as %q, but its usage string is %q",
+						name, desc, f.Usage)
+				}
 
-	if len(registered) == 0 || len(documented) == 0 {
-		t.Fatalf("nothing checked (%d registered, %d documented) — has the table "+
-			"or RegisterFlags been restructured?", len(registered), len(documented))
+				// A meaningful default belongs in the row, so a reader does not
+				// have to run the binary to find it. Booleans default to false
+				// and say nothing.
+				if f.DefValue != "" && f.DefValue != "false" &&
+					!strings.Contains(rows[name], f.DefValue) {
+					t.Errorf("flag %s defaults to %q, which its row does not mention",
+						name, f.DefValue)
+				}
+			}
+
+			for _, name := range xmaps.OrderedKeys(documented) {
+				if _, ok := registered[name]; !ok {
+					t.Errorf("%s documents %s, which the %s command does not register",
+						docsCLIPage, name, tt.name)
+				}
+			}
+
+			if len(registered) == 0 || len(documented) == 0 {
+				t.Fatalf("nothing checked (%d registered, %d documented) — has the table "+
+					"or RegisterFlags been restructured?", len(registered), len(documented))
+			}
+		})
 	}
 }
 
-// rowFor returns the whole table row documenting a flag.
-func rowFor(page, name string) string {
-	for line := range strings.SplitSeq(page, "\n") {
-		if strings.HasPrefix(line, "| `--"+name) {
+// rowFor returns the whole table row that documents a flag. name includes
+// its dashes.
+func rowFor(table, name string) string {
+	for line := range strings.SplitSeq(table, "\n") {
+		if strings.HasPrefix(line, "| `"+name) {
 			return line
 		}
 	}

@@ -69,6 +69,22 @@ go run ./tools/gendi --config=gendi.yaml --out=./di --pkg=di
 //go:generate go run ./tools/gendi --config=gendi.yaml --out=./di --pkg=di
 ```
 
+### 4. Format Configs
+
+A generator built around `cmd.Run` or `cmd.MustRun` also has the `fmt`
+subcommand of the stock binary. You do not change `main.go` for it:
+
+```bash
+# List the configs whose layout differs from the canonical layout
+go run ./tools/gendi fmt -l $(git ls-files '*gendi.yaml')
+
+# Format them in place
+go run ./tools/gendi fmt -w $(git ls-files '*gendi.yaml')
+```
+
+The flags and the canonical layout are on the [CLI page](cli.md#format-configs).
+A generator that does not call `cmd.Run` can call `cmd.Format` itself.
+
 ## CLI Passes
 
 Custom generator binaries built with `cmd.Run` or `cmd.MustRun` register two types of passes:
