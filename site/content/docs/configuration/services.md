@@ -11,49 +11,40 @@ Services are objects constructed and managed by the container.
 ```yaml
 services:
   service_id:
+    # Service aliasing
+    alias: "other_service"  # Alias to another service
+    # Decoration
+    decorates: "base_service"  # Decorate another service
+    decoration_priority: 10  # Higher priority is the outer decorator
     # Optional: Explicit type (inferred from constructor if omitted)
     type: "github.com/myapp.Service"
-
     # Constructor configuration
     constructor:
       # Function constructor
       func: "github.com/myapp.NewService"
       # OR method constructor
       method: "@other_service.CreateService"
-
       # Constructor arguments
       args:
-        - "@dependency"           # Service reference
-        - "%parameter%"           # Parameter reference
-        - "!tagged:tag.name"      # Tagged services
-        - "@.inner"               # Inner service (decorators only)
-        - "literal string"        # Literal value
-        - 123                     # Literal number
-        - true                    # Literal bool
-
+        - "@dependency"  # Service reference
+        - "%parameter%"  # Parameter reference
+        - "!tagged:tag.name"  # Tagged services
+        - "@.inner"  # Inner service (decorators only)
+        - "literal string"  # Literal value
+        - 123  # Literal number
+        - true  # Literal bool
     # Lifecycle (default: shared=true)
     shared: true  # Singleton (cached)
     # shared: false creates new instance each time
 
     # Public API exposure
     public: true  # Generate public getter method
-
     # Participation in autoconfigured tags (default: true; not on an alias)
     autoconfigure: true
-
-    # Service aliasing
-    alias: "other_service"  # Alias to another service
-
-    # Decoration
-    decorates: "base_service"  # Decorate another service
-    decoration_priority: 10    # Higher priority is the outer decorator
-
     # Tagging (not on an alias: tag the target service instead)
     tags:
-      - "tag.name"            # String shorthand, no attributes
-      - name: "tag.name"      # Every field except 'name' is an attribute
-        attribute1: "value1"
-        priority: 100
+      - "tag.name"  # String shorthand, no attributes
+      - { name: "tag.name", attribute1: "value1", priority: 100 }  # Every field except 'name' is an attribute
 ```
 
 A service ID must not end with `.inner` — that suffix is reserved for

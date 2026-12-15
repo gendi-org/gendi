@@ -8,7 +8,7 @@ Import the stdlib services in your GenDI configuration:
 
 ```yaml
 imports:
-  - github.com/gendi-org/gendi/stdlib/gendi.yaml
+  - "github.com/gendi-org/gendi/stdlib/gendi.yaml"
 ```
 
 This imports pre-configured services for HTTP clients, loggers, and I/O.
@@ -17,7 +17,7 @@ This imports pre-configured services for HTTP clients, loggers, and I/O.
 
 ```yaml
 imports:
-  - github.com/gendi-org/gendi/stdlib/gendi.yaml
+  - "github.com/gendi-org/gendi/stdlib/gendi.yaml"
 
 services:
   my_service:
@@ -25,7 +25,7 @@ services:
       func: "github.com/myapp.NewService"
       args:
         - "@stdlib.http.client"  # Pre-configured HTTP client
-        - "@stdlib.logger"       # Pre-configured logger
+        - "@stdlib.logger"  # Pre-configured logger
 ```
 
 ## Available Services
@@ -223,8 +223,8 @@ services:
     constructor:
       func: "github.com/gendi-org/gendi/stdlib.NewHTTPTransport"
       args:
-        - 200   # Max idle connections
-        - 20    # Max idle per host
+        - 200  # Max idle connections
+        - 20  # Max idle per host
         - 120000000000  # 120 seconds
 ```
 
@@ -325,7 +325,7 @@ config — your `parameters` block wins over the imported one:
 
 ```yaml
 imports:
-  - github.com/gendi-org/gendi/stdlib/gendi.yaml
+  - "github.com/gendi-org/gendi/stdlib/gendi.yaml"
 
 parameters:
   stdlib.http.timeout: "60s"
@@ -342,7 +342,7 @@ ends up in the container.
 
 ```yaml
 imports:
-  - github.com/gendi-org/gendi/stdlib/gendi.yaml
+  - "github.com/gendi-org/gendi/stdlib/gendi.yaml"
 
 parameters:
   stdlib.http.timeout: "5s"
@@ -359,7 +359,7 @@ services:
 
 ```yaml
 imports:
-  - github.com/gendi-org/gendi/stdlib/gendi.yaml
+  - "github.com/gendi-org/gendi/stdlib/gendi.yaml"
 
 parameters:
   stdlib.slog.level: -4  # Debug
@@ -395,7 +395,7 @@ services:
 
 ```yaml
 imports:
-  - github.com/gendi-org/gendi/stdlib/gendi.yaml
+  - "github.com/gendi-org/gendi/stdlib/gendi.yaml"
 
 parameters:
   stdlib.http.timeout: "60s"
@@ -417,7 +417,7 @@ The stdlib services are shared singletons. For testing, override them in your te
 ```yaml
 # test/gendi.yaml
 imports:
-  - ../gendi.yaml
+  - "../gendi.yaml"
 
 services:
   # Override HTTP client with mock
@@ -463,10 +463,9 @@ services:
     constructor:
       func: "github.com/myapp/repo.New"
       args:
-        - "@logger"      # becomes @repository.logger
+        - "@logger"  # becomes @repository.logger
     tags:
-      - name: slog
-        channel: database
+      - { name: "slog", channel: "database" }
 ```
 
 `--enable-pass=slog` already works with the stock `gendi` binary — the pass is

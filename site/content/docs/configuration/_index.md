@@ -29,10 +29,13 @@ For local schema validation:
 A config file has four optional top-level keys and nothing else:
 
 ```yaml
-imports: []      # other configs to load and merge before this file
-parameters: {}   # scalar defaults, injected as %name%
-tags: {}         # tag declarations
-services: {}     # service definitions
+imports: []  # other configs to load and merge before this file
+
+parameters: {}  # scalar defaults, injected as %name%
+
+tags: {}  # tag declarations
+
+services: {}  # service definitions
 ```
 
 
@@ -55,9 +58,9 @@ key with a tag such as `!!str`. Write such a key in quotes:
 
 ```yaml
 services:
-  "404":           # 404 without quotes is an integer
+  "404":  # 404 without quotes is an integer
     constructor:
-      func: example.com/app/http.NewNotFound
+      func: "example.com/app/http.NewNotFound"
 ```
 
 Keys such as `yes`, `on`, and `1e3` are strings in YAML 1.2, so they need no
@@ -71,11 +74,12 @@ YAML anchors, aliases, and merge keys (`<<`) work at all levels of a file:
 services:
   base: &handler
     constructor:
-      func: example.com/app/http.NewHandler
+      func: "example.com/app/http.NewHandler"
     public: true
+
   admin:
     <<: *handler
-    public: false   # an explicit key overrides a merged key
+    public: false  # an explicit key overrides a merged key
 ```
 
 An alias refers to the last anchor with that name before it. When a merge

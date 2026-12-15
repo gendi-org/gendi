@@ -54,7 +54,7 @@ Depend on the library the ordinary way, then import its config by module path:
 ```yaml
 # gendi.yaml
 imports:
-  - example.com/greetlib/gendi.yaml
+  - "example.com/greetlib/gendi.yaml"
 
 parameters:
   greetlib.greeting: "Hola"

@@ -13,12 +13,13 @@ An entry is either a string or a mapping with `path` (and optionally
 
 ```yaml
 imports:
-  - ./base.yaml                     # Relative path
-  - ./services/*.yaml               # Glob pattern
-  - ./**/gendi.yaml                 # Recursive glob
-  - github.com/pkg/stdlib/gendi.yaml # Module import (file or glob, never a bare module path)
-  - path: ./config/*.yaml           # Mapping form
-    exclude: [./config/dev_*.yaml]
+  - "./base.yaml"  # Relative path
+  - "./services/*.yaml"  # Glob pattern
+  - "./**/gendi.yaml"  # Recursive glob
+  - "github.com/pkg/stdlib/gendi.yaml"  # Module import (file or glob, never a bare module path)
+  - path: "./config/*.yaml"  # Mapping form
+    exclude:
+      - "./config/dev_*.yaml"
 ```
 
 ## Import Resolution
@@ -68,15 +69,15 @@ Exclude specific files from glob pattern imports:
 ```yaml
 imports:
   # Load all services except test files and internal files
-  - path: ./services/*.yaml
+  - path: "./services/*.yaml"
     exclude:
-      - ./services/test_*.yaml
-      - ./services/internal/*.yaml
+      - "./services/test_*.yaml"
+      - "./services/internal/*.yaml"
 
   # Glob in subdirectories with exclusions
-  - path: ./config/**/*.yaml
+  - path: "./config/**/*.yaml"
     exclude:
-      - ./config/**/dev_*.yaml
+      - "./config/**/dev_*.yaml"
 ```
 
 **Exclusion Features:**
@@ -106,7 +107,7 @@ Import from Go modules:
 
 ```yaml
 imports:
-  - github.com/gendi-org/gendi/stdlib/gendi.yaml
+  - "github.com/gendi-org/gendi/stdlib/gendi.yaml"
 ```
 
 The module is located through the `go.mod` graph (including `replace`
@@ -142,8 +143,8 @@ project/
 **Root file:**
 ```yaml
 imports:
-  - ./services/*.yaml
-  - ./config/dev.yaml
+  - "./services/*.yaml"
+  - "./config/dev.yaml"
 ```
 
 **Benefits:**

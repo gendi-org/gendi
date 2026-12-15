@@ -20,7 +20,7 @@ whole lifetime.
 parameters:
   app_name: "MyApp"
   port: 8080
-  timeout: 30s
+  timeout: "30s"
   debug: true
   rate_limit: 99.5
 ```
@@ -187,7 +187,7 @@ parameters:
 
 # production.yaml
 imports:
-  - ./base.yaml
+  - "./base.yaml"
 
 parameters:
   db_dsn: "postgres://prod-host/app"  # Overrides base.yaml

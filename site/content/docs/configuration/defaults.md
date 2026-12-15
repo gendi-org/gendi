@@ -17,7 +17,7 @@ services:
   logger:
     constructor:
       func: "$this.NewLogger"
-    public: true      # explicit value wins over the default
+    public: true  # explicit value wins over the default
 ```
 
 - Applies per file — an imported config keeps its own defaults, and inherits

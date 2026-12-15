@@ -73,15 +73,13 @@ services:
     constructor:
       func: "github.com/myapp.NewHandler1"
     tags:
-      - name: "handler"
-        priority: 100
+      - { name: "handler", priority: 100 }
 
   handler2:
     constructor:
       func: "github.com/myapp.NewHandler2"
     tags:
-      - name: "handler"
-        priority: 200
+      - { name: "handler", priority: 200 }
 
   handler3:
     constructor:
@@ -93,8 +91,9 @@ services:
     constructor:
       func: "github.com/myapp.NewServer"
       args:
-        - "!tagged:handler"  # Receives []Handler ordered by service ID
-                             # (the handler tag declares no sort_by)
+        # Receives []Handler ordered by service ID
+        # (the handler tag declares no sort_by)
+        - "!tagged:handler"
 ```
 
 An alias cannot have tags: put them on the target service, as in Symfony.
@@ -154,14 +153,14 @@ services:
     constructor:
       func: "github.com/myapp.NewUsersHandler"
     tags:
-      - name: "handler"
-        id: "/users"   # key "/users"
+      # key "/users"
+      - { name: "handler", id: "/users" }
 
   orders:
     constructor:
       func: "github.com/myapp.NewOrdersHandler"
     tags:
-      - "handler"      # key "orders"
+      - "handler"  # key "orders"
 ```
 
 **Rules:**
@@ -199,18 +198,15 @@ tags:
 services:
   auth:
     tags:
-      - name: "middleware"
-        order: 10
+      - { name: "middleware", order: 10 }
 
   logging:
     tags:
-      - name: "middleware"
-        order: 1
+      - { name: "middleware", order: 1 }
 
   metrics:
     tags:
-      - name: "middleware"
-        order: 5
+      - { name: "middleware", order: 5 }
 ```
 
 Result: `[auth, metrics, logging]` — descending by the attribute, higher value
@@ -277,12 +273,13 @@ services:
   base:
     constructor:
       func: "github.com/myapp.NewBaseHandler"
+
   decorated:
+    decorates: "base"
     constructor:
       func: "github.com/myapp.NewDecoratedHandler"
       args:
         - "@.inner"
-    decorates: "base"
 ```
 
 `decorated` is tagged if its type implements `Handler`; `base` — now an alias

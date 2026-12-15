@@ -7,8 +7,8 @@ description: "A single configuration exercising imports, parameters, tags, decor
 ```yaml
 # Import stdlib and base services
 imports:
-  - github.com/gendi-org/gendi/stdlib/gendi.yaml
-  - ./services/base.yaml
+  - "github.com/gendi-org/gendi/stdlib/gendi.yaml"
+  - "./services/base.yaml"
 
 # Configuration parameters
 parameters:
@@ -48,8 +48,7 @@ services:
       args:
         - "@user_repo"
     tags:
-      - name: "handler"
-        priority: 10
+      - { name: "handler", priority: 10 }
 
   api_handler:
     constructor:
@@ -57,8 +56,7 @@ services:
       args:
         - "@user_repo"
     tags:
-      - name: "handler"
-        priority: 20
+      - { name: "handler", priority: 20 }
 
   http_server:
     constructor:
@@ -70,11 +68,11 @@ services:
 
   # Decorator for logging
   logging_middleware:
+    decorates: "http_server"
+    decoration_priority: 10
     constructor:
       func: "github.com/myapp/middleware.NewLogging"
       args:
         - "@.inner"
         - "@stdlib.logger"
-    decorates: http_server
-    decoration_priority: 10
 ```

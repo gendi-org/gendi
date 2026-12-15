@@ -13,20 +13,20 @@ services:
       func: "log.New"
 
   logging_decorator:
+    decorates: "logger"
+    decoration_priority: 10
     constructor:
       func: "log.NewDecorator"
       args:
         - "@.inner"  # Receives the decorated service
-    decorates: logger
-    decoration_priority: 10
 
   metrics_decorator:
+    decorates: "logger"
+    decoration_priority: 20  # Higher priority is the outer decorator
     constructor:
       func: "metrics.NewDecorator"
       args:
         - "@.inner"
-    decorates: logger
-    decoration_priority: 20  # Higher priority is the outer decorator
 ```
 
 **Execution order:** `metrics(logging(logger))`
@@ -80,39 +80,56 @@ decorator over an alias:
 
 ```yaml
 tags:
-  handler:   { element_type: "github.com/myapp.Named" }
-  auditable: { element_type: "github.com/myapp.Named" }
-  clearable: { element_type: "github.com/myapp.Named" }
+  handler:
+    element_type: "github.com/myapp.Named"
+  auditable:
+    element_type: "github.com/myapp.Named"
+  clearable:
+    element_type: "github.com/myapp.Named"
 
 services:
   users:
-    constructor: { func: "github.com/myapp.NewUsers" }
-    tags: [handler, auditable]
-
-  users.cache:                  # priority 10: applied first, the inner decorator
-    decorates: users
-    decoration_priority: 10
-    constructor: { func: "github.com/myapp.NewCache", args: ["@.inner"] }
-    tags: [clearable]
-
-  users.logging:                # priority 20: the outermost decorator
-    decorates: users
-    decoration_priority: 20
-    constructor: { func: "github.com/myapp.NewLogging", args: ["@.inner"] }
+    constructor:
+      func: "github.com/myapp.NewUsers"
     tags:
-      - name: auditable
-        level: debug
+      - "handler"
+      - "auditable"
+
+  users.cache:  # priority 10: applied first, the inner decorator
+    decorates: "users"
+    decoration_priority: 10
+    constructor:
+      func: "github.com/myapp.NewCache"
+      args:
+        - "@.inner"
+    tags:
+      - "clearable"
+
+  users.logging:  # priority 20: the outermost decorator
+    decorates: "users"
+    decoration_priority: 20
+    constructor:
+      func: "github.com/myapp.NewLogging"
+      args:
+        - "@.inner"
+    tags:
+      - { name: "auditable", level: "debug" }
 
   orders:
-    constructor: { func: "github.com/myapp.NewOrders" }
-    tags: [handler]
+    constructor:
+      func: "github.com/myapp.NewOrders"
+    tags:
+      - "handler"
 
   orders.api:
     alias: "@orders"
 
-  orders.api.tracing:           # decorates the alias, not orders
-    decorates: orders.api
-    constructor: { func: "github.com/myapp.NewTracing", args: ["@.inner"] }
+  orders.api.tracing:  # decorates the alias, not orders
+    decorates: "orders.api"
+    constructor:
+      func: "github.com/myapp.NewTracing"
+      args:
+        - "@.inner"
 ```
 
 After decoration, each service has these tags:

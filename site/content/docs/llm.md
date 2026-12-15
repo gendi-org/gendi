@@ -88,9 +88,9 @@ outside a Go module cannot use `$this`: generation fails with
 Imports support `exclude`:
 ```yaml
 imports:
-  - path: ./services/*.yaml
+  - path: "./services/*.yaml"
     exclude:
-      - ./services/test_*.yaml
+      - "./services/test_*.yaml"
 ```
 
 ## Service Defaults
@@ -111,7 +111,7 @@ rejected):
 ```yaml
 parameters:
   port: 8080
-  timeout: 5s
+  timeout: "5s"
 ```
 
 The target type is contextual — taken from each constructor argument. One

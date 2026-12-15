@@ -127,11 +127,11 @@ Reference the decorated service using `@.inner` (decorators only):
 ```yaml
 services:
   decorator:
+    decorates: "base_service"
     constructor:
       func: "decorator.New"
       args:
         - "@.inner"  # The service being decorated
-    decorates: base_service
 ```
 
 `@.inner` must be passed directly as an argument. Composed forms such as `!spread:@.inner` and `!field:@.inner.Field` are invalid.
@@ -219,8 +219,8 @@ services:
     constructor:
       method: "@logger.With"  # func With(args ...any) Logger
       args:
-        - "channel"    # First variadic arg
-        - "database"   # Second variadic arg
+        - "channel"  # First variadic arg
+        - "database"  # Second variadic arg
 ```
 
 Generated code:

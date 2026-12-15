@@ -22,7 +22,7 @@ services:
 
   # Expanded form, needed when the alias also sets public or type
   log:
-    alias: "logger.impl"   # the @ prefix is optional here
+    alias: "logger.impl"  # the @ prefix is optional here
     public: true
 ```
 
