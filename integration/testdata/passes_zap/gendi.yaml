@@ -1,0 +1,14 @@
+services:
+  logger:
+    constructor:
+      func: "test.NewLogger"
+
+  worker:
+    constructor:
+      func: "test.NewWorker"
+      args:
+        - "@logger"
+    public: true
+    tags:
+      - name: logger
+        channel: worker

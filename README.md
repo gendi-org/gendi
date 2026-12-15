@@ -45,8 +45,25 @@ The name is lowercase everywhere it is an identifier — the module
 
 ## Quick Start
 
+Build the generator in your module. Your own compiler passes go into it later:
+
+```go
+// tools/gendi/main.go
+package main
+
+import (
+	"flag"
+
+	"github.com/gendi-org/gendi/cmd"
+)
+
+func main() {
+	cmd.MustRun(flag.CommandLine, nil, cmd.BuiltinSelectablePasses())
+}
+```
+
 ```bash
-go get -tool github.com/gendi-org/gendi/cmd/gendi
+go get -tool ./tools/gendi
 ```
 
 Declare a service — `func` is a package path plus a function name, `%greeting%`
@@ -104,7 +121,7 @@ A realistic service wired end to end lives in
 - Generated code depends only on `github.com/gendi-org/gendi/parameters`
 - A configuration that declares any tag additionally needs the
   `github.com/gendi-org/gendi` module to be resolvable from the module being
-  generated into; installing GenDI as a tool dependency satisfies this
+  generated into; a generator of your own in that module satisfies this
   ([why](./site/content/docs/troubleshooting.md))
 
 ## License

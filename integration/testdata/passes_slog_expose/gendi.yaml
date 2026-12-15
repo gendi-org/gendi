@@ -9,5 +9,5 @@ services:
       args:
         - "@logger"
     tags:
-      - name: slog
+      - name: logger
         channel: worker

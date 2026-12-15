@@ -12,6 +12,6 @@
 // instead of a call, so a container that uses tagged collections or channels
 // does not import this package at run time.
 //
-// SLogPass lives here rather than with the other passes because it rewrites
+// NewSLogPass lives here rather than with the other passes because it rewrites
 // services in terms of these factories.
 package stdlib

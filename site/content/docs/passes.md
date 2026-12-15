@@ -203,6 +203,63 @@ func (p *AutoTagPass) Process(cfg *di.Config) (*di.Config, error) {
 }
 ```
 
+### Giving Each Service Its Own Variant of a Dependency
+
+A frequent pass gives each tagged service its own variant of a shared
+dependency: a logger with the channel of the service, a storage with the key
+prefix of the service. `di.ScopedDependencyPass` does this, so a pass of this
+kind is a configuration, not a loop over the services:
+
+```go
+func NewNamedStoragePass() *di.ScopedDependencyPass {
+    return &di.ScopedDependencyPass{
+        PassName:   "storage",
+        Tag:        "storage",
+        Attribute:  "prefix",
+        Dependency: "storage.bytes",
+        Suffix:     ".storage",
+        Build: func(dependency, prefix string) di.Constructor {
+            return di.Constructor{
+                Func: "github.com/myapp/storage.NewNamed",
+                Args: []di.Argument{
+                    {Kind: di.ArgLiteral, Literal: di.NewStringLiteral(prefix)},
+                    {Kind: di.ArgServiceRef, Value: dependency},
+                },
+            }
+        },
+    }
+}
+```
+
+```yaml
+services:
+  sessions:
+    constructor:
+      func: "github.com/myapp/session.New"
+      args:
+        - "@storage.bytes"  # becomes @sessions.storage
+    tags:
+      - { name: "storage", prefix: "session:" }
+```
+
+What the pass guarantees:
+
+- It changes only the constructor arguments of the tagged service. A
+  reference to the dependency in another service stays as it is
+- A pass without `Tag`, `Attribute`, `Dependency` or `Build` stops the
+  generation with an error. It never runs as a pass that selects no service
+- A tag without the attribute changes nothing. A value that is not a string
+  stops the generation with an error at the tag
+- If the config already has a service with the new ID, the generation stops
+  with an error at the tag. The pass never replaces a service
+- The new service is not shared, and its errors point at the tag
+- The result does not depend on the order of the services
+
+`stdlib.NewSLogPass` returns this pass for `log/slog`, and `zap.NewNamedLoggerPass` from
+`github.com/gendi-org/gendi/modules/zap` returns this pass for zap. See
+[stdlib/README.md](https://github.com/gendi-org/gendi/blob/master/stdlib/README.md#newslogpass)
+and [modules/zap/README.md](https://github.com/gendi-org/gendi/blob/master/modules/zap/README.md).
+
 ### Adding Logging to Services
 
 Automatically inject logger into all services:

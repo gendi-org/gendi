@@ -1,6 +1,7 @@
 package imprt
 
 import (
+	"errors"
 	"fmt"
 	"path/filepath"
 	"strings"
@@ -65,10 +66,11 @@ type Resolver struct {
 }
 
 // moduleLookup is a memoized module resolution: the module directory when
-// resolution succeeded, or ok=false when the candidate is not a module.
+// resolution succeeded, or the error of the go command. An error that wraps
+// gomod.ErrUnknownModule means that the candidate is not a module.
 type moduleLookup struct {
 	dir string
-	ok  bool
+	err error
 }
 
 // findResult describes a resolved module and the part of the import path that
@@ -139,11 +141,14 @@ func (r *Resolver) findModule(baseDir, importPath string) (findResult, error) {
 		lookup, cached := r.moduleDirs[key]
 		if !cached {
 			dir, err := locator.FindModuleDir(candidate)
-			lookup = moduleLookup{dir: dir, ok: err == nil}
+			lookup = moduleLookup{dir: dir, err: err}
 			r.moduleDirs[key] = lookup
 		}
-		if !lookup.ok {
+		if errors.Is(lookup.err, gomod.ErrUnknownModule) {
 			continue
+		}
+		if lookup.err != nil {
+			return findResult{}, lookup.err
 		}
 		return findResult{
 			moduleDir:  lookup.dir,
@@ -152,7 +157,20 @@ func (r *Resolver) findModule(baseDir, importPath string) (findResult, error) {
 		}, nil
 	}
 
-	return findResult{}, fmt.Errorf("module %s not found", importPath)
+	// The directory of the imported file, or the part of the path before the
+	// first glob, is the package that the module of a config usually has. The
+	// go command finds the module of a package.
+	segments := strings.Split(importPath, "/")
+	dirEnd := len(segments) - 1
+	for i, segment := range segments[:dirEnd] {
+		if isGlobPattern(segment) {
+			dirEnd = i
+			break
+		}
+	}
+
+	return findResult{}, fmt.Errorf("no module required by %s provides it; to add it:\n\tgo get %s",
+		filepath.Join(contextDir, "go.mod"), strings.Join(segments[:dirEnd], "/"))
 }
 
 // localBoundary returns the confinement boundary for a path resolved relative
@@ -201,7 +219,7 @@ func (r *Resolver) address(baseDir, pattern string) (target, error) {
 		// exists locally; otherwise the hint would distract from the actual
 		// failure (no go.mod, typo'd module).
 		if r.localMatch(baseDir, pattern) {
-			return target{}, fmt.Errorf("%w (for a local directory use %q)", err, "./"+pattern)
+			return target{}, fmt.Errorf("%w\nfor a local directory, use %q", err, "./"+pattern)
 		}
 		return target{}, err
 	}

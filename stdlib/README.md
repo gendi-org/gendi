@@ -437,12 +437,12 @@ services:
 
 The stdlib package also provides compiler passes for use in custom generator binaries.
 
-### SLogPass
+### NewSLogPass
 
 **Pass name:** `slog`
 
 Gives each service its own channel-scoped logger. For every service carrying a
-`slog` tag with a `channel` attribute, the pass:
+`logger` tag with a `channel` attribute, the pass:
 
 1. adds a non-shared service `<service id>.logger` built from
    `method: "@logger.With"` with the arguments `"channel", "<channel>"`;
@@ -451,9 +451,14 @@ Gives each service its own channel-scoped logger. For every service carrying a
 
 The receiver is the service ID `logger` literally, so the config must define one
 (for example `logger: "@stdlib.logger"` when using the stdlib services).
-Services without a `slog` tag, or whose tag has no `channel` attribute, are left
-untouched. If the config already has a service `<service id>.logger`, the pass
-stops with an error at the `slog` tag instead of replacing that service.
+Services without a `logger` tag, or whose tag has no `channel` attribute, are left
+untouched. A `channel` that is not a string stops the pass with an error at the
+`logger` tag. If the config already has a service `<service id>.logger`, the pass
+stops with an error at the `logger` tag instead of replacing that service.
+
+The pass is a `di.ScopedDependencyPass`. See
+[Compiler Passes](../site/content/docs/passes.md#giving-each-service-its-own-variant-of-a-dependency)
+to write the same pass for another library.
 
 ```yaml
 services:
@@ -465,12 +470,12 @@ services:
       args:
         - "@logger"  # becomes @repository.logger
     tags:
-      - { name: "slog", channel: "database" }
+      - { name: "logger", channel: "database" }
 ```
 
-`--enable-pass=slog` already works with the stock `gendi` binary — the pass is
-registered as a built-in selectable pass. Register it yourself only in a custom
-generator, e.g. to make it always run:
+The stock `gendi` binary does not register the pass. A project that uses slog
+registers it in its own generator, the same way a project registers a pass for
+another logging library:
 
 ```go
 import (
@@ -483,15 +488,14 @@ import (
 func main() {
     // Always-included passes
     passes := []gendi.Pass{
-        &stdlib.SLogPass{},
+        stdlib.NewSLogPass(),
     }
-    cmd.MustRun(flag.CommandLine, passes, nil)
+    cmd.MustRun(flag.CommandLine, passes, cmd.BuiltinSelectablePasses())
 }
 ```
 
-Passing it as the second parameter instead keeps it opt-in behind
-`--enable-pass=slog`, the same way the stock binary registers it
-(`cmd.BuiltinSelectablePasses`).
+Pass it in the second parameter instead to keep it opt-in behind
+`--enable-pass=slog`.
 
 ## See Also
 

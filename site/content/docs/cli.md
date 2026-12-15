@@ -1,7 +1,7 @@
 ---
 title: CLI
 weight: 3
-description: "The generator's flags, the two built-in selectable passes, the go:generate line that keeps a container in sync, and the fmt subcommand that formats configs."
+description: "The generator's flags, the built-in selectable pass, the go:generate line that keeps a container in sync, and the fmt subcommand that formats configs."
 ---
 
 ```bash
@@ -26,15 +26,15 @@ existing output file.
 
 ## Selectable Passes
 
-The stock binary ships two selectable passes; an unknown name is an error
+The stock binary ships one selectable pass; an unknown name is an error
 raised before generation starts:
 
 | `--enable-pass` | Effect |
 |-----------------|--------|
-| `slog` | Gives every service tagged `slog` with a `channel` attribute its own channel-scoped logger derived from the `logger` service (see [stdlib/README.md](https://github.com/gendi-org/gendi/blob/master/stdlib/README.md#slogpass)) |
 | `expose-all` | Marks every service public, so each one gets a getter. For test containers — it overrides explicit `public: false` and disables unreachable-service pruning |
 
-Registering passes of your own means building your own generator binary — see
+The stock binary has no pass for a logging library. `stdlib.NewSLogPass()` and a
+pass of your own run only in your own generator binary — see
 [Building a Custom Generator](embedding.md).
 
 ## Examples
@@ -61,9 +61,6 @@ routine:
 
 ```bash
 go tool gendi fmt [flags] [file ...]
-
-# The same subcommand in a custom generator
-go run ./tools/gendi fmt [flags] [file ...]
 ```
 
 A [custom generator](embedding.md) built around `cmd.Run` has the `fmt`

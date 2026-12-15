@@ -17,14 +17,34 @@ program. Every step links to the reference page that covers it in full.
 
 ## Install
 
-GenDI is a generator, so it belongs in your module as a tool dependency:
+You build the generator in your own module. It is a small `main` package. Your
+own [compiler passes](passes.md) go into it later:
 
-```bash
-go get -tool github.com/gendi-org/gendi/cmd/gendi
+```go
+// tools/gendi/main.go
+package main
+
+import (
+	"flag"
+
+	"github.com/gendi-org/gendi/cmd"
+)
+
+func main() {
+	cmd.MustRun(flag.CommandLine, nil, cmd.BuiltinSelectablePasses())
+}
 ```
 
-That records it in `go.mod` and makes it runnable as `go tool gendi`, pinned to
-a version like any other dependency.
+Record it as a tool of your module:
+
+```bash
+go get -tool ./tools/gendi
+```
+
+This command adds GenDI to `go.mod` with a fixed version, like any other
+dependency, and makes your generator available as `go tool gendi`. Until you
+register passes, it is the same program as the stock `gendi` command. See
+[Building a Custom Generator](embedding.md).
 
 ## Start from real Go code
 

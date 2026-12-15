@@ -123,6 +123,7 @@ site is a rendering of them, never a second copy.
 | Changed generated container API | `site/content/docs/design.md`, the pasted listings in `site/content/docs/_index.md`, `site/content/docs/llm.md`, README if it appears in the quick start |
 | Changed the text of a generation error | `site/content/docs/troubleshooting.md` — paste the new message from a failing run, not a paraphrase |
 | New service or parameter in `stdlib/gendi.yaml` | `stdlib/README.md` (service section and parameter table — never the YAML itself) |
+| New or changed pass in `modules/<library>/` | `modules/<library>/README.md` |
 | Changed import resolution or sandboxing | `site/content/docs/configuration/imports.md`, `site/content/docs/llm.md` if it touches `exclude` or import forms |
 | New repository convention or prohibition | this file, not a page under `site/content/` |
 
@@ -203,6 +204,13 @@ repository `github.com/gendi-org/gendi-example-app`.
 - Keep the public API surface of the runtime packages small: `Provider` and
   `Caster` are the extension points, and `Resolver` is deliberately a
   concrete facade rather than an interface.
+- `modules/<library>/` holds the passes for one third-party library, for
+  example `modules/zap`. A pass there does not import that library: it only
+  writes calls to it into the config. Then the library stays out of the
+  `go.mod` of GenDI. A module that must import its library needs its own
+  `go.mod`, like `site/` and `schematest/`.
+- The stock binary registers no pass for a specific library.
+  `cmd.BuiltinSelectablePasses` holds only passes that apply to any project.
 
 ## Testing Strategy
 
@@ -223,11 +231,14 @@ asserted on, never diffed against a checked-in copy:
 - `integration/docs_readme_test.go`: `TestDocsReadme` generates a container
   from the README's own quick-start YAML and checks that every getter its Go
   snippet calls exists. The README block is the input, not a copy to keep in
-  step
+  step. Its `tools/gendi/main.go` listing must equal `cmd/gendi/main.go`
 - `integration/docs_tour_test.go`: `TestDocsTour` reads the Getting Started
   page and checks every Go listing on it against the `docs_tour` fixture —
   source listings against the fixture's files, generated listings against the
-  containers the fixture's two configs emit. It is what keeps the walkthrough
+  containers the fixture's two configs emit. The `tools/gendi/main.go` listing
+  is checked against `cmd/gendi/main.go`: the generator that the page tells
+  the reader to write is the stock command, so a change to one of them must
+  change the other. It is what keeps the walkthrough
   from becoming fiction, so do not weaken it into a substring smoke test; it
   also fails when the page loses its listings, to stop the guard from passing
   on nothing

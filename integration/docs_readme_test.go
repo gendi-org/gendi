@@ -20,7 +20,8 @@ var (
 
 // TestDocsReadme checks the README quick start against the real loader and the
 // real generator: its YAML is generated from as written, and every getter its
-// Go snippet calls has to exist in the result.
+// Go snippet calls has to exist in the result. Its listing of the generator
+// must equal the stock command, like the one on the Getting Started page.
 //
 // Nothing here is a copy of the README to keep in step — the README block is
 // the input. Only the module path is rewritten, because the integration
@@ -35,7 +36,21 @@ func TestDocsReadme(t *testing.T) {
 	config := quickStartConfig(t, string(readme))
 	container := emitDocsReadme(t, config)
 
-	getters := getterRe.FindAllString(strings.Join(goBlocks(string(readme)), "\n"), -1)
+	// A listing of a file, such as the generator, must equal that file. Only the
+	// other listings call the container.
+	var calls []string
+	for _, block := range goBlocks(string(readme)) {
+		block = strings.Trim(block, "\n")
+		if path, ok := docsTourSourcePath(block); ok {
+			checkDocsSourceListing(t, docsReadme, path, block)
+
+			continue
+		}
+
+		calls = append(calls, block)
+	}
+
+	getters := getterRe.FindAllString(strings.Join(calls, "\n"), -1)
 	if len(getters) == 0 {
 		t.Fatalf("no getter call found in the README Go listings — has the quick "+
 			"start been rewritten without updating this test? (%s)", docsReadme)

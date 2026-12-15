@@ -181,6 +181,35 @@ The position is the first place in the configuration that references the
 package. Other places can reference the same package. When the package exists
 but does not compile, the message shows the compiler error instead.
 
+## no module required by /path/to/myapp/go.mod provides it
+
+```
+/path/to/myapp/gendi.yaml:2:5: load config: resolve import "example.com/zapwiring/gendi.yaml": no module required by /path/to/myapp/go.mod provides it; to add it:
+	go get example.com/zapwiring
+1 | imports:
+2 |   - example.com/zapwiring/gendi.yaml
+        ^
+3 | 
+4 | services:
+5 |   logger:
+6 |     alias: "zapwiring.logger"
+```
+
+No module of the `go.mod` that the message names provides the imported path.
+That `go.mod` belongs to the module of the importing config. The `go get`
+command in the message names the directory of the imported file. The go
+command finds the module of a package in this directory. These are the causes:
+
+- The module is not in `go.mod`. Run the `go get` command from the message.
+- `go mod tidy` removed it, because no package of your module imports a package
+  of it. This happens to a module that holds only a `gendi.yaml`. Import its
+  package in your generator — see
+  [A module with only wiring](library-wiring.md#a-module-with-only-wiring).
+- The import path has a typo.
+
+When the go command cannot read `go.mod` or cannot download a module of it, the
+message shows the error of the go command instead.
+
 ## resolve $this: no go.mod found
 
 ```
@@ -339,9 +368,9 @@ generate: /path/to/myapp/gendi.yaml:6:12: service "greeter" tag "greeters": tags
 
 A configuration that declares any tag needs the `github.com/gendi-org/gendi`
 module to be resolvable *from the module being generated into*, because tagged
-collections are desugared to `stdlib.MakeSeq2` during analysis. Installing
-GenDI as a tool dependency satisfies this; running a prebuilt binary against a
-module that does not require GenDI does not.
+collections are desugared to `stdlib.MakeSeq2` during analysis. A generator of
+your own in that module satisfies this, because it requires GenDI; running a
+prebuilt binary against a module that does not require GenDI does not.
 
 The position is the first place in the configuration that uses a tag.
 
@@ -352,7 +381,7 @@ resolve passes: --enable-pass: unknown pass "nope"
 ```
 
 Pass names are validated before generation starts. The stock binary ships
-`slog` and `expose-all`; anything else has to be registered by a generator you
+`expose-all`; anything else has to be registered by a generator you
 built yourself — see [Building a Custom Generator](embedding.md).
 
 ## the canonical layout puts alias "x" above its anchor
