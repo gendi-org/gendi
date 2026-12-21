@@ -51,6 +51,10 @@ func (i *InlinerMakeSlice) TryInline(cons constructorDef, args []string) (bool, 
 	if !isStdlibCall(cons, "MakeSlice") {
 		return false, ""
 	}
+	// A slice literal cannot use a spread. MakeSlice also converts nil to an empty slice.
+	if len(cons.argDefs) == 1 && cons.argDefs[0].Kind == ir.SpreadArg {
+		return false, ""
+	}
 
 	resultType := i.importManager.typeString(cons.result)
 

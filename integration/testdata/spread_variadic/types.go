@@ -2,6 +2,8 @@ package main
 
 import "fmt"
 
+func NilStrings() []string { return nil }
+
 type Greeter struct{ name string }
 
 func NewGreeter(name string) Greeter { return Greeter{name: name} }

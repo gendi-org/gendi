@@ -87,14 +87,12 @@ configuration.
    - Analyzes Go code (`go/packages`)
    - Generates container code
 2. Runtime packages
-   - `parameters` — the only package generated containers depend on:
-     `Provider` (lookup), `Caster`/`StandardCaster` (conversion), the
-     `Resolver` facade over both, the shipped providers (map, struct tag,
-     composite, null), and the `ErrParameterNotFound`/`ErrCannotCast`
-     sentinels
-   - `stdlib` — optional factories for common standard library types, plus
-     `MakeSlice`/`MakeSeq2`/`NewChan`, which the generator inlines rather
-     than calls
+   - `parameters` — every generated container uses this package to
+     resolve and convert parameter values.
+   - `stdlib` — optional factories for common standard library types.
+     GenDI inlines `MakeSeq2` and `NewChan`. It also inlines `MakeSlice`
+     unless the argument uses `!spread:`. A slice literal cannot contain
+     a spread, so the container calls `stdlib.MakeSlice` in that case.
 3. Generated container
    - `Container` struct with typed getter methods
    - Lazy initialization for shared services

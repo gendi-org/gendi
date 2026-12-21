@@ -289,10 +289,10 @@ services:
 
 **`MakeSlice[T](items ...T) []T`**
 
-Builds a slice of any type from its variadic arguments (returns an empty
-slice when called with none). Like `NewChan`, the call is inlined: the
-container emits a slice literal (`[]myapp.Handler{arg0, arg1}`) instead of
-calling `MakeSlice`.
+GenDI emits a slice literal for individual arguments. With no arguments,
+the literal creates an empty, non-nil slice. With `!spread:`, GenDI keeps
+the call to `MakeSlice`. The function returns the input slice unless it
+is nil. For nil input, it returns an empty, non-nil slice.
 
 ```yaml
 services:

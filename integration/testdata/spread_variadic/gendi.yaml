@@ -7,22 +7,53 @@ services:
   greeter.a:
     constructor:
       func: "test.NewGreeter"
-      args: ["A"]
+      args:
+        - "A"
     tags:
-      - name: greeter
-        order: 1
+      - { name: "greeter", order: 1 }
 
   greeter.b:
     constructor:
       func: "test.NewGreeter"
-      args: ["B"]
+      args:
+        - "B"
     tags:
-      - name: greeter
-        order: 2
+      - { name: "greeter", order: 2 }
 
   app:
     constructor:
       func: "test.NewApp"
+      args:
+        - "!spread:!tagged:greeter"
+    public: true
+
+  values:
+    constructor:
+      func: "strings.Fields"
+      args:
+        - "a b"
+
+  result:
+    constructor:
+      func: "github.com/gendi-org/gendi/stdlib.MakeSlice[string]"
+      args:
+        - "!spread:@values"
+    public: true
+
+  nil_values:
+    constructor:
+      func: "test.NilStrings"
+
+  empty:
+    constructor:
+      func: "github.com/gendi-org/gendi/stdlib.MakeSlice[string]"
+      args:
+        - "!spread:@nil_values"
+    public: true
+
+  greeters:
+    constructor:
+      func: "github.com/gendi-org/gendi/stdlib.MakeSlice[test.Greeter]"
       args:
         - "!spread:!tagged:greeter"
     public: true

@@ -174,7 +174,7 @@ func TestWorkflow(t *testing.T) {
 		},
 		{
 			name:           "spread_variadic",
-			expectedOutput: "B\nA\n",
+			expectedOutput: "B\nA\n[]string{\"a\", \"b\"}\n[]string{}\nB\nA\n",
 		},
 		{
 			name:           "complex_tagged_injection",

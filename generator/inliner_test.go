@@ -4,6 +4,8 @@ import (
 	"go/token"
 	"go/types"
 	"testing"
+
+	"github.com/gendi-org/gendi/ir"
 )
 
 type stubInliner struct {
@@ -21,21 +23,47 @@ func newFunc(pkgPath, pkgName, name string) *types.Func {
 	return types.NewFunc(token.NoPos, pkg, name, sig)
 }
 
-func TestInlinerMakeSlice_Inlines(t *testing.T) {
+func TestInlinerMakeSlice_Arguments(t *testing.T) {
 	imports := NewImportManager("example.com/output")
 	inliner := NewInlinerMakeSlice(imports)
-	cons := constructorDef{
-		kind:    "func",
-		funcObj: newFunc("github.com/gendi-org/gendi/stdlib", "stdlib", "MakeSlice"),
-		result:  types.NewSlice(types.Typ[types.Int]),
+	tests := []struct {
+		name    string
+		argDefs []*ir.Argument
+		args    []string
+		want    string
+	}{
+		{name: "no arguments", want: "[]int{}"},
+		{
+			name:    "one value",
+			argDefs: []*ir.Argument{{Kind: ir.ServiceRefArg}},
+			args:    []string{"a"},
+			want:    "[]int{a}",
+		},
+		{
+			name:    "two values",
+			argDefs: []*ir.Argument{{Kind: ir.ServiceRefArg}, {Kind: ir.ServiceRefArg}},
+			args:    []string{"a", "b"},
+			want:    "[]int{a, b}",
+		},
+		{
+			name:    "spread",
+			argDefs: []*ir.Argument{{Kind: ir.SpreadArg}},
+			args:    []string{"values..."},
+		},
 	}
-
-	ok, call := inliner.TryInline(cons, []string{"a", "b"})
-	if !ok {
-		t.Fatalf("expected inliner to match MakeSlice")
-	}
-	if call != "[]int{a, b}" {
-		t.Fatalf("unexpected inlined call: %s", call)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cons := constructorDef{
+				kind:    "func",
+				funcObj: newFunc(ir.StdlibPkgPath, "stdlib", "MakeSlice"),
+				result:  types.NewSlice(types.Typ[types.Int]),
+				argDefs: tt.argDefs,
+			}
+			ok, call := inliner.TryInline(cons, tt.args)
+			if ok != (tt.want != "") || call != tt.want {
+				t.Fatalf("TryInline() = (%t, %q), want (%t, %q)", ok, call, tt.want != "", tt.want)
+			}
+		})
 	}
 }
 
