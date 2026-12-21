@@ -127,7 +127,7 @@
                     "items": {
                       "description": "Constructor argument: @service.id, @.inner (decorators only), %param.name%, !tagged:tag.name, !spread:@service, !spread:!tagged:tag, !go:pkg.Symbol, !field:@service.Field, !field:!go:pkg.Symbol.Field, or a YAML scalar literal"
                     },
-                    "description": "Constructor arguments"
+                    "description": "Use a sequence even for one argument. For zero arguments, omit args or use []."
                   }
                 },
                 "oneOf": [

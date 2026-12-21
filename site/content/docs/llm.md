@@ -84,7 +84,11 @@ location of the key. Parameter names, service IDs, tag names, and service tag
 attributes can have custom names. Each custom name must be a YAML string:
 quote a key such as `404`, `true`, or `~`, or GenDI rejects it.
 
-Constructor args:
+Use a YAML sequence for `constructor.args`, even for one argument.
+For zero arguments, omit `args` or use `args: []`.
+
+Each item can use one of these forms.
+
 - `@service.id` service reference
 - `@.inner` inner service (decorators only)
 - `%param.name%` parameter

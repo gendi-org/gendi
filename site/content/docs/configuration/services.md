@@ -50,6 +50,12 @@ services:
 A service ID must not end with `.inner` — that suffix is reserved for
 decorator expansion.
 
+## Constructor arguments
+
+Use a YAML sequence for `constructor.args`, even for one [argument](./arguments.md).
+GenDI reads `args: ["hello"]` and `args: !!seq ["hello"]` the same way.
+For a call with no arguments, omit `args` or use `args: []`.
+
 ## The `type` Field
 
 `type` is optional. When omitted, the service type is the constructor's

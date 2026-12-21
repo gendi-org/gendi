@@ -111,6 +111,10 @@ func TestWorkflow(t *testing.T) {
 			expectedOutput: "Hello, World!\n",
 		},
 		{
+			name:           "constructor_args_sequence",
+			expectedOutput: "hello\n",
+		},
+		{
 			name:           "service_dependency",
 			expectedOutput: "[LOG] Service running\n",
 		},

@@ -507,9 +507,11 @@ func (c *RawConstructor) UnmarshalYAML(node ast.Node) error {
 			case "func", "method":
 				c.Node = kv.Value
 			case "args":
-				if seq, ok := kv.Value.(*ast.SequenceNode); ok {
-					argNodes = seq.Values
+				seq, ok := untag(kv.Value).(*ast.SequenceNode)
+				if !ok {
+					return nodeErrorf(kv.Key, "constructor.args must be a sequence")
 				}
+				argNodes = seq.Values
 			}
 		}
 	}

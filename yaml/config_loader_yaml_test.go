@@ -655,6 +655,55 @@ func TestLoad_UnmarshalError_HasLocation(t *testing.T) {
 	}
 }
 
+func TestLoad_ConstructorArgs(t *testing.T) {
+	const service = "services:\n  value:\n    constructor:\n      func: fmt.Sprint\n"
+	tests := []struct {
+		name    string
+		field   string
+		want    []string
+		wantErr bool
+	}{
+		{name: "absent"},
+		{name: "empty", field: "args: []"},
+		{name: "plain", field: `args: ["hello", "world"]`, want: []string{"hello", "world"}},
+		{name: "tagged", field: `args: !!seq ["hello", "world"]`, want: []string{"hello", "world"}},
+		{name: "scalar", field: `args: "hello"`, wantErr: true},
+		{name: "mapping", field: "args:\n        message: hello", wantErr: true},
+		{name: "null", field: "args: null", wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			path := writeYAML(t, service+"      "+tt.field+"\n")
+			cfg, err := loadConfigWithDefaultBoundary(t, path)
+			if tt.wantErr {
+				locErr, ok := errors.AsType[*srcloc.Error](err)
+				if !ok || locErr.Loc == nil {
+					t.Fatalf("expected a located error, got %v", err)
+				}
+				if want := srcloc.NewLocation(path, 5, 7); *locErr.Loc != *want {
+					t.Errorf("location = %v, want %v", locErr.Loc, want)
+				}
+				if want := "constructor.args must be a sequence"; locErr.Message != want {
+					t.Errorf("message = %q, want %q", locErr.Message, want)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			args := cfg.Services["value"].Constructor.Args
+			if len(args) != len(tt.want) {
+				t.Fatalf("got %d arguments, want %d", len(args), len(tt.want))
+			}
+			for i, want := range tt.want {
+				if got := args[i].Literal.String(); got != want {
+					t.Errorf("args[%d] = %q, want %q", i, got, want)
+				}
+			}
+		})
+	}
+}
+
 func TestLoad_UnknownField(t *testing.T) {
 	tests := []struct {
 		name   string

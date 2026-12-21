@@ -52,6 +52,21 @@ and does not ignore it, so a typo cannot silently remove a setting or a full
 section. See [Unknown Fields](configuration/_index.md#unknown-fields) for the
 objects that GenDI checks.
 
+## constructor.args must be a sequence
+
+```
+/path/to/myapp/gendi.yaml:6:7: load config: constructor.args must be a sequence
+ 2 |   value:
+ 3 |     public: true
+ 4 |     constructor:
+ 5 |       func: fmt.Sprint
+ 6 |       args: "hello"
+           ^
+```
+
+Use `args: ["hello"]` to pass one string. GenDI rejects scalars and mappings
+in [`constructor.args`](configuration/services.md#constructor-arguments).
+
 ## service ID 404 is not a string, quote it
 
 ```
