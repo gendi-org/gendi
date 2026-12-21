@@ -3,6 +3,7 @@ package ir
 import (
 	"errors"
 	"fmt"
+	"go/build"
 	"go/types"
 
 	di "github.com/gendi-org/gendi"
@@ -26,6 +27,12 @@ type Builder struct {
 
 // NewBuilder creates a new IR builder.
 func NewBuilder(resolver TypeResolver) *Builder {
+	// Keep custom resolvers that predate target size support compatible.
+	sizes := types.SizesFor(build.Default.Compiler, build.Default.GOARCH)
+	if provider, ok := resolver.(interface{ Sizes() types.Sizes }); ok {
+		sizes = provider.Sizes()
+	}
+
 	phases := []Phase{
 		// Phase 1: Build foundational structures
 		&parameterPhase{},
@@ -33,7 +40,7 @@ func NewBuilder(resolver TypeResolver) *Builder {
 		&servicePhase{},
 
 		// Phase 2: Resolve constructors
-		&constructorResolverPhase{typeResolver: resolver, argResolver: &argResolver{typeResolver: resolver}},
+		&constructorResolverPhase{typeResolver: resolver, argResolver: newArgResolver(resolver, sizes)},
 		&serviceRefResolverPhase{},
 		&autoTagPhase{},
 		// Desugar tags into synthetic services (links services to tags, creates tag services, rewrites args)

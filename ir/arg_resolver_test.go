@@ -469,6 +469,65 @@ func TestResolveFieldAccess(t *testing.T) {
 	}
 }
 
+func TestResolveUntypedConstant(t *testing.T) {
+	pkg := types.NewPackage("example.com/app", "app")
+	level := types.NewNamed(types.NewTypeName(token.NoPos, pkg, "Level", nil), types.Typ[types.Int8], nil)
+	anyType := types.Universe.Lookup("any").Type()
+	for _, tt := range []struct {
+		expr    string
+		target  types.Type
+		wantErr string
+	}{
+		{"-128", level, ""},
+		{"-129", level, "overflows example.com/app.Level"},
+		{"128", level, "overflows example.com/app.Level"},
+		{"-1", types.Typ[types.Uint], "overflows uint"},
+		{"1<<64 - 1", types.Typ[types.Uint64], ""},
+		{"1<<64", types.Typ[types.Uint64], "overflows uint64"},
+		{"1<<63", anyType, "overflows int"},
+		{"9223372036854775808.0", types.Typ[types.Uint64], ""},
+		{"18446744073709551616.0", types.Typ[types.Uint64], "overflows uint64"},
+		{"true", anyType, ""},
+		{`"255"`, types.Typ[types.Uint8], "cannot use"},
+		{"1.0", types.Typ[types.Int], ""},
+		{"1.01", types.Typ[types.Int], "cannot represent 1.01 as int"},
+		{"1.000000000000000000001", types.Typ[types.Int], "cannot represent 1.000000000000000000001 as int"},
+		{"1.0/3", types.Typ[types.Int], "cannot represent 1/3 as int"},
+		{"0.1", types.Typ[types.Float32], ""},
+		{"3.4028235677973366e38", types.Typ[types.Float32], ""},
+		{"3.402823567797337e38", types.Typ[types.Float32], "340282356779733700000000000000000000000 overflows float32"},
+		{"1e39", types.Typ[types.Complex64], "overflows complex64"},
+		{"1e309", types.Typ[types.Float64], "overflows float64"},
+		{"1+2i", types.Typ[types.Float64], "cannot represent"},
+		{"1+1e39i", types.Typ[types.Complex64], "overflows complex64"},
+		{"1+1e39i", types.Typ[types.Complex128], ""},
+	} {
+		t.Run(tt.expr+" to "+tt.target.String(), func(t *testing.T) {
+			tv, err := types.Eval(token.NewFileSet(), nil, token.NoPos, tt.expr)
+			if err != nil {
+				t.Fatal(err)
+			}
+			c := types.NewConst(token.NoPos, pkg, "Value", tv.Type, tv.Value)
+			ref := pkg.Path() + ".Value"
+			r := newArgResolver(&testResolver{vars: map[string]types.Object{ref: c}}, types.SizesFor("gc", "amd64"))
+			arg := di.Argument{Kind: di.ArgGoRef, Value: ref}
+			got, err := r.resolveGoRef("svc", 0, arg, tt.target)
+			if tt.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+					t.Fatalf("expected error with %q, got %v", tt.wantErr, err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.GoRef.Object != c {
+				t.Fatalf("got %v, want %v", got.GoRef.Object, c)
+			}
+		})
+	}
+}
+
 func TestResolveLiteral(t *testing.T) {
 	pkg := types.NewPackage("test/lit", "lit")
 	namedString := types.NewNamed(types.NewTypeName(token.NoPos, pkg, "Name", nil), types.Typ[types.String], nil)

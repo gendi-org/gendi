@@ -129,7 +129,7 @@
                         "type": "string",
                         "pattern": "^!spread:!spread:"
                       },
-                      "description": "Use @service.id, @.inner (decorators only), %param.name%, !tagged:tag.name, !go:pkg.Symbol, !field:@service.Field, !field:!go:pkg.Symbol.Field, or a YAML scalar literal. For a variadic parameter, use !spread:@service, !spread:!tagged:tag, !spread:!go:pkg.Symbol, !spread:!field:@service.Field, or !spread:!field:!go:pkg.Symbol.Field to expand a slice."
+                      "description": "Use @service.id, @.inner (decorators only), %param.name%, !tagged:tag.name, !go:pkg.Symbol, !field:@service.Field, !field:!go:pkg.Symbol.Field, or a YAML scalar literal. For !go: references, GenDI checks that the parameter type can represent an untyped constant. For a variadic parameter, use !spread:@service, !spread:!tagged:tag, !spread:!go:pkg.Symbol, !spread:!field:@service.Field, or !spread:!field:!go:pkg.Symbol.Field to expand a slice."
                     },
                     "description": "Use a sequence even for one argument. For zero arguments, omit args or use []."
                   }

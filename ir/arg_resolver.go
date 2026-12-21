@@ -14,6 +14,11 @@ import (
 // argResolver resolves constructor arguments
 type argResolver struct {
 	typeResolver TypeResolver
+	sizes        types.Sizes
+}
+
+func newArgResolver(resolver TypeResolver, sizes types.Sizes) *argResolver {
+	return &argResolver{typeResolver: resolver, sizes: sizes}
 }
 
 func (r *argResolver) resolveValue(container *Container, resolveSvc func(string) error, svcID string, idx int, arg di.Argument, paramType types.Type) (*Argument, error) {
@@ -179,7 +184,16 @@ func (r *argResolver) resolveGoRef(svcID string, idx int, arg di.Argument, param
 	if err != nil {
 		return nil, srcloc.WrapError(arg.SourceLoc, fmt.Sprintf("service %q arg[%d]", svcID, idx), err)
 	}
-	if !types.AssignableTo(obj.Type(), paramType) {
+	if c, ok := obj.(*types.Const); ok && c.Type() != types.Default(c.Type()) {
+		value := untypedConstant{typ: c.Type(), value: c.Val()}
+		if err := value.check(paramType, r.sizes, value.describe); err != nil {
+			msg := fmt.Sprintf("service %q arg[%d]: go reference %q", svcID, idx, arg.Value)
+			if types.IsInterface(paramType) {
+				msg += fmt.Sprintf(" for %s", paramType)
+			}
+			return nil, srcloc.WrapError(arg.SourceLoc, msg, err)
+		}
+	} else if !types.AssignableTo(obj.Type(), paramType) {
 		return nil, srcloc.Errorf(arg.SourceLoc, "service %q arg[%d]: go reference %q type %s is not assignable to %s",
 			svcID, idx, arg.Value, obj.Type(), paramType)
 	}

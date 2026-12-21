@@ -191,6 +191,27 @@ glob that matches nothing under an existing directory is a silent no-op, so a
 mistyped import path leaves its services undeclared without complaining. See
 [Imports](configuration/imports.md).
 
+## go reference "math.MaxUint16": 65535 overflows byte
+
+```
+generate: phase *ir.constructorResolverPhase apply: /path/to/myapp/gendi.yaml:6:14: service "narrow" arg[0]: go reference "math.MaxUint16": 65535 overflows byte
+ 2 |   narrow:
+ 3 |     public: true
+ 4 |     constructor:
+ 5 |       func: "$this.Narrow"
+ 6 |       args: ["!go:math.MaxUint16"]
+                  ^
+```
+
+The parameter accepts values from 0 to 255. Use `!go:math.MaxUint8` for the
+maximum byte value. If the constructor needs 65535, change the parameter
+type to `uint16`. See [Go References](configuration/arguments.md#go-references).
+
+## go reference "math.Pi": cannot represent 3.14159265358979323846264338327950288419716939937510582097494459 as byte
+
+The value is within the range of a byte, but it has a fractional part.
+Use an integer constant or change the parameter type to `float64`.
+
 ## cannot use string literal "oops" as \*example.com/myapp/greet.Greeter
 
 ```

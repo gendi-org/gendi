@@ -108,11 +108,16 @@ Each item can use one of these forms.
 - `!spread:!go:pkg.Symbol` expands a slice from a Go variable such as `os.Args`
 - `!spread:!field:@service.Field` expands a slice from a service field
 - `!spread:!field:!go:pkg.Symbol.Field` expands a slice from a field of a Go variable
-- `!go:pkg.Symbol` Go package-level var/const (e.g. `!go:os.Stdout`)
+- `!go:pkg.Symbol` passes a Go variable or constant (e.g. `!go:os.Stdout`).
+  The parameter type must accept the value. For an interface parameter,
+  an untyped constant must fit its default Go type.
 - `!field:@service.Field` field access on service (e.g. `!field:@config.Host`)
 - `!field:!go:pkg.Symbol.Field` field access on Go symbol (e.g. `!field:!go:http.DefaultClient.Timeout`)
 - literal scalars (string/int/float/bool/null). GenDI reads YAML floats
   as `float64`. For an integer target, it emits the full integer value.
+
+Use the same `GOARCH` for generation and compilation. GenDI checks integer
+constants from `!go:` against the type sizes of the target architecture.
 
 YAML anchors, aliases, and merge keys (`<<`) work at all levels of a file.
 An explicit key overrides a merged key. Anchors do not cross imports.

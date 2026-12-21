@@ -69,6 +69,22 @@ services:
 - Makes configuration more portable
 - Clearer intent (local vs external types)
 
+### Go References
+
+Use `!go:pkg.Symbol` to pass a Go variable or constant from a package.
+For a variable or a typed constant, Go must allow assignment to the parameter.
+For an untyped constant, GenDI also checks whether the parameter type can
+represent the value. For an interface parameter, Go first converts the
+constant to its default type.
+
+A `byte` parameter accepts `!go:math.MaxUint8` (255). GenDI rejects
+`!go:math.MaxUint16` (65535) at the argument location in the YAML file.
+
+For `int`, `uint`, and `uintptr`, GenDI uses the type sizes of the target
+architecture. This also applies when Go assigns an untyped integer to
+an interface as an `int`. Set `GOARCH` to the same value for generation
+and compilation.
+
 ### Service References
 
 Reference other services using `@service_id`:
@@ -202,7 +218,7 @@ Constructor arguments support multiple syntaxes:
 | `!spread:!go:pkg.Symbol` | Expand a slice from a Go variable | `!spread:!go:os.Args` |
 | `!spread:!field:@service.Field` | Expand a slice from a service field | `!spread:!field:@command.Args` |
 | `!spread:!field:!go:pkg.Symbol.Field` | Expand a slice from a field of a Go variable | `!spread:!field:!go:go/build.Default.ReleaseTags` |
-| `!go:pkg.Symbol` | Go package-level var/const | `!go:os.Stdout` |
+| `!go:pkg.Symbol` | [Go variable or constant](#go-references) | `!go:os.Stdout` |
 | `!field:@service.Field` | Service field access | `!field:@config.Host` |
 | `!field:!go:pkg.Symbol.Field` | Go symbol field access | `!field:!go:http.DefaultClient.Timeout` |
 | `"string"` | String literal | `"localhost"` |

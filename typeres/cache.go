@@ -21,6 +21,7 @@ import (
 type Cache struct {
 	packages   map[string]*types.Package
 	fset       *token.FileSet
+	sizes      types.Sizes
 	moduleRoot string
 	buildTags  string
 }
@@ -76,7 +77,11 @@ func (c *Cache) LoadWithCandidates(required, candidates []string) error {
 		return nil
 	}
 
-	cfg := &packages.Config{Mode: packages.NeedName | packages.NeedExportFile, Dir: c.moduleRoot}
+	// go/packages sets TypesSizes when it builds the import graph.
+	cfg := &packages.Config{
+		Mode: packages.NeedName | packages.NeedExportFile | packages.NeedImports | packages.NeedTypesSizes,
+		Dir:  c.moduleRoot,
+	}
 	if c.buildTags != "" {
 		cfg.BuildFlags = []string{"-tags=" + c.buildTags}
 	}
@@ -89,6 +94,9 @@ func (c *Cache) LoadWithCandidates(required, candidates []string) error {
 	pkgs, err := packages.Load(cfg, slices.Concat(required, candidates)...)
 	if err != nil {
 		return fmt.Errorf("load packages: %w", err)
+	}
+	if len(pkgs) > 0 {
+		c.sizes = pkgs[0].TypesSizes
 	}
 
 	var errs []*PackageError

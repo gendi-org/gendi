@@ -7,6 +7,7 @@ import (
 
 	di "github.com/gendi-org/gendi"
 	"github.com/gendi-org/gendi/pipeline"
+	"github.com/gendi-org/gendi/srcloc"
 	"github.com/gendi-org/gendi/yaml"
 )
 
@@ -998,6 +999,34 @@ func TestSpecialArgumentDependencyErrorsPropagated(t *testing.T) {
 	}
 }
 
+func TestTargetIntegerSize(t *testing.T) {
+	t.Setenv("GOOS", "linux")
+	t.Setenv("CGO_ENABLED", "0")
+	large := di.Argument{Kind: di.ArgGoRef, Value: "math.MaxInt64"}
+	for _, tt := range []struct {
+		constructor string
+		args        []di.Argument
+		target      string
+	}{
+		{"strconv.Itoa", []di.Argument{large}, "int"},
+		{"fmt.Sprint", []di.Argument{large}, "int"},
+		{"math/bits.Len", []di.Argument{large}, "uint"},
+		{"os.NewFile", []di.Argument{large, {Kind: di.ArgLiteral, Literal: di.NewStringLiteral("name")}}, "uintptr"},
+	} {
+		t.Run(tt.constructor, func(t *testing.T) {
+			cfg := di.NewConfig()
+			cfg.Services["service"] = di.Service{
+				Constructor: di.Constructor{Func: tt.constructor, Args: tt.args},
+				Public:      true,
+			}
+			t.Setenv("GOARCH", "386")
+			assertCodegen(t, cfg, nil, nil, []string{"arg[0]", "overflows " + tt.target})
+			t.Setenv("GOARCH", "amd64")
+			generate(t, cfg)
+		})
+	}
+}
+
 func TestGoRefArguments(t *testing.T) {
 	const appPkg = "github.com/gendi-org/gendi/generator/testdata/app"
 
@@ -1008,6 +1037,30 @@ func TestGoRefArguments(t *testing.T) {
 		wantContains    []string
 		wantErrContains []string
 	}{
+		{
+			name:         "maximum byte",
+			constructor:  "unicode/utf8.RuneStart",
+			value:        "math.MaxUint8",
+			wantContains: []string{"utf8.RuneStart(math.MaxUint8)"},
+		},
+		{
+			name:            "byte overflow",
+			constructor:     "unicode/utf8.RuneStart",
+			value:           "math.MaxUint16",
+			wantErrContains: []string{"gendi.yaml:6:14", `service "service" arg[0]`, "math.MaxUint16", "overflows byte"},
+		},
+		{
+			name:         "typed constant with a matching type",
+			constructor:  appPkg + ".NewTimer",
+			value:        "time.Second",
+			wantContains: []string{"NewTimer(time.Second)"},
+		},
+		{
+			name:            "typed constant with a value that fits",
+			constructor:     "unicode/utf8.RuneStart",
+			value:           "time.Nanosecond",
+			wantErrContains: []string{"time.Nanosecond", "not assignable to byte"},
+		},
 		{
 			name:         "standard library variable",
 			constructor:  appPkg + ".NewWriter",
@@ -1035,7 +1088,11 @@ func TestGoRefArguments(t *testing.T) {
 					"service": {
 						Constructor: di.Constructor{
 							Func: tt.constructor,
-							Args: []di.Argument{{Kind: di.ArgGoRef, Value: tt.value}},
+							Args: []di.Argument{{
+								Kind:      di.ArgGoRef,
+								Value:     tt.value,
+								SourceLoc: srcloc.NewLocation("gendi.yaml", 6, 14),
+							}},
 						},
 						Public: true,
 					},
