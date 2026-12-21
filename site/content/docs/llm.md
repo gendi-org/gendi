@@ -113,11 +113,16 @@ Each item can use one of these forms.
   an untyped constant must fit its default Go type.
 - `!field:@service.Field` field access on service (e.g. `!field:@config.Host`)
 - `!field:!go:pkg.Symbol.Field` field access on Go symbol (e.g. `!field:!go:http.DefaultClient.Timeout`)
-- literal scalars (string/int/float/bool/null). GenDI reads YAML floats
+- literal scalars (string/int/float/bool/null). Numeric literals and untyped
+  `!go:` constants follow Go assignment rules. An integer target accepts
+  `5.0`. A `float32` accepts `0.1`. The standard parameter caster rejects
+  both conversions for numeric parameter values. GenDI reads YAML floats
   as `float64`. For an integer target, it emits the full integer value.
+  For `time.Duration`, use a duration string or an integer number of
+  nanoseconds as the YAML literal.
 
 Use the same `GOARCH` for generation and compilation. GenDI checks integer
-constants from `!go:` against the type sizes of the target architecture.
+constants against the type sizes of the target architecture.
 
 YAML anchors, aliases, and merge keys (`<<`) work at all levels of a file.
 An explicit key overrides a merged key. Anchors do not cross imports.

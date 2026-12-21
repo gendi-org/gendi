@@ -319,6 +319,18 @@ func TestLiteralArguments(t *testing.T) {
 			wantContains: []string{`NewServerWithAddr("localhost", 5.0)`},
 		},
 		{
+			name:         "integral float above MaxInt64",
+			constructor:  "math.Float64frombits",
+			args:         []di.Argument{{Kind: di.ArgLiteral, Literal: di.NewFloatLiteral(1 << 63)}},
+			wantContains: []string{"math.Float64frombits(9223372036854775808.0)"},
+		},
+		{
+			name:         "float rounds to MaxFloat32",
+			constructor:  "math.Float32bits",
+			args:         []di.Argument{{Kind: di.ArgLiteral, Literal: di.NewFloatLiteral(3.4028235e38)}},
+			wantContains: []string{"math.Float32bits(3.4028235e+38)"},
+		},
+		{
 			name:        "integer for duration argument",
 			constructor: appPkg + ".NewTimer",
 			args: []di.Argument{
@@ -1011,6 +1023,7 @@ func TestTargetIntegerSize(t *testing.T) {
 		{"strconv.Itoa", []di.Argument{large}, "int"},
 		{"fmt.Sprint", []di.Argument{large}, "int"},
 		{"math/bits.Len", []di.Argument{large}, "uint"},
+		{"math.Pow10", []di.Argument{{Kind: di.ArgLiteral, Literal: di.NewIntLiteral(1 << 32)}}, "int"},
 		{"os.NewFile", []di.Argument{large, {Kind: di.ArgLiteral, Literal: di.NewStringLiteral("name")}}, "uintptr"},
 	} {
 		t.Run(tt.constructor, func(t *testing.T) {

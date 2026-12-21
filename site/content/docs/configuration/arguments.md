@@ -80,11 +80,6 @@ constant to its default type.
 A `byte` parameter accepts `!go:math.MaxUint8` (255). GenDI rejects
 `!go:math.MaxUint16` (65535) at the argument location in the YAML file.
 
-For `int`, `uint`, and `uintptr`, GenDI uses the type sizes of the target
-architecture. This also applies when Go assigns an untyped integer to
-an interface as an `int`. Set `GOARCH` to the same value for generation
-and compilation.
-
 ### Service References
 
 Reference other services using `@service_id`:
@@ -237,15 +232,29 @@ Constructor arguments support multiple syntaxes:
 GenDI validates argument types at generation time:
 
 - Service references must permit direct assignment or [slice conversion](#service-references)
-- Parameters are converted to target types
+- Parameters use the [parameter caster](./parameters.md#lookup-and-casting)
 - Tagged collections must match the element type of the slice, map or
   sequence
-- Literals are type-checked against parameters
+- GenDI applies the same Go assignment rules to numeric literals and
+  untyped constants from [Go references](#go-references).
 
-GenDI reads a YAML float as a `float64`. For an integer target, GenDI
-preserves the full integer value of that `float64` in the generated code.
-Use a Go constant if the original value needs more precision than a
-`float64` can provide.
+For example, a `byte` accepts `5.0` because its value is an integer.
+A `float32` accepts `0.1` because Go permits rounding to a finite value.
+The standard parameter caster rejects both conversions for numeric
+parameter values.
+
+For `int`, `uint`, and `uintptr`, GenDI uses the type sizes of the target
+architecture. This also applies when Go assigns an untyped integer to
+an interface as an `int`. Set `GOARCH` to the same value for generation
+and compilation.
+
+For a `time.Duration` parameter, use a duration string such as `"5s"`
+or an integer number of nanoseconds as the YAML literal.
+
+GenDI reads a YAML float as a `float64`. It checks the decimal value
+that it emits in Go. For an integer target, GenDI preserves the full
+integer value of that `float64`. Use a Go constant if the original value
+needs more precision than a `float64` can provide.
 
 ### Variadic Arguments
 

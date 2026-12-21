@@ -212,6 +212,11 @@ type to `uint16`. See [Go References](configuration/arguments.md#go-references).
 The value is within the range of a byte, but it has a fractional part.
 Use an integer constant or change the parameter type to `float64`.
 
+## cannot represent float literal 3.14 as byte
+
+GenDI applies the same check to a numeric literal and an untyped Go
+constant. A `byte` accepts `3.0` because it has no fractional part.
+
 ## cannot use string literal "oops" as \*example.com/myapp/greet.Greeter
 
 ```
