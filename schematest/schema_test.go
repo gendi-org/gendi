@@ -77,6 +77,33 @@ func TestConfigSchemaParameters(t *testing.T) {
 	}
 }
 
+func TestConfigSchemaSpread(t *testing.T) {
+	schema := compileConfigSchema(t)
+	tests := []struct {
+		arg   any
+		valid bool
+	}{
+		{"!spread:@value", true},
+		{"!spread:!tagged:part", true},
+		{"!spread:!spread:@value", false},
+		{"!spread:!spread:!tagged:part", false},
+		{42.0, true},
+	}
+	for _, tt := range tests {
+		cfg := map[string]any{
+			"services": map[string]any{
+				"result": map[string]any{
+					"constructor": map[string]any{"func": "fmt.Sprint", "args": []any{tt.arg}},
+				},
+			},
+		}
+		err := schema.Validate(cfg)
+		if (err == nil) != tt.valid {
+			t.Errorf("argument %v: want valid = %t, got error %v", tt.arg, tt.valid, err)
+		}
+	}
+}
+
 func TestConfigSchemaAlias(t *testing.T) {
 	schema := compileConfigSchema(t)
 

@@ -1,6 +1,7 @@
 package ir
 
 import (
+	"errors"
 	"fmt"
 	"go/token"
 	"go/types"
@@ -9,6 +10,7 @@ import (
 	"testing"
 
 	di "github.com/gendi-org/gendi"
+	"github.com/gendi-org/gendi/srcloc"
 )
 
 // testResolver implements TypeResolver for arg_resolver tests.
@@ -664,14 +666,33 @@ func TestResolveLiteral(t *testing.T) {
 	}
 }
 
-func TestSpreadLiteralInnerRejected(t *testing.T) {
-	container := NewContainer()
-	r := &argResolver{}
-	arg := di.Argument{Kind: di.ArgSpread, Value: "hello"}
+func TestSpreadInvalidInnerArgument(t *testing.T) {
+	tests := []struct {
+		name    string
+		value   string
+		wantErr string
+	}{
+		{"literal", "hello", "must be a service reference or tagged collection"},
+		{"nested service", "!spread:@value", "nested spread is not allowed"},
+		{"nested tagged collection", "!spread:!tagged:part", "nested spread is not allowed"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			container := NewContainer()
+			slice := types.NewSlice(types.Typ[types.String])
+			container.Services["value"] = &Service{ID: "value", Type: slice}
+			loc := &srcloc.Location{File: "gendi.yaml", Line: 8, Column: 14}
+			arg := di.Argument{Kind: di.ArgSpread, Value: tt.value, SourceLoc: loc}
 
-	_, err := r.resolve(container, noResolve, "svc", 0, arg, types.NewSlice(types.Typ[types.Int]))
-	if err == nil || !strings.Contains(err.Error(), "!spread") {
-		t.Fatalf("expected spread inner error, got %v", err)
+			_, err := (&argResolver{}).resolve(container, noResolve, "result", 0, arg, slice)
+			var locErr *srcloc.Error
+			if !errors.As(err, &locErr) || !strings.Contains(locErr.Message, tt.wantErr) {
+				t.Fatalf("expected a located error with %q, got %v", tt.wantErr, err)
+			}
+			if locErr.Loc != loc {
+				t.Fatalf("location = %+v, want %+v", locErr.Loc, loc)
+			}
+		})
 	}
 }
 

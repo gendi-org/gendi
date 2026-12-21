@@ -142,8 +142,10 @@ func (r *argResolver) resolveSpread(container *Container, resolveSvc func(string
 	if err != nil {
 		return nil, srcloc.WrapError(arg.SourceLoc, fmt.Sprintf("service %q arg[%d]: !spread", svcID, idx), err)
 	}
-	// A literal cannot be spread: the inner expression must evaluate to a slice.
-	if innerKind == di.ArgLiteral {
+	switch innerKind {
+	case di.ArgSpread:
+		return nil, srcloc.Errorf(arg.SourceLoc, "service %q arg[%d]: !spread: nested spread is not allowed", svcID, idx)
+	case di.ArgLiteral:
 		return nil, srcloc.Errorf(arg.SourceLoc, "service %q arg[%d]: !spread: inner value %q must be a service reference or tagged collection", svcID, idx, arg.Value)
 	}
 	innerArg := di.Argument{

@@ -189,7 +189,7 @@ argument index, raw and target types in the error.
 
 ## Spread Rules
 
-- Only one `!spread:` per constructor call
+- Use at most one `!spread:` per constructor call. Do not nest `!spread:` operators.
 - Must be the last argument
 - Inner expression must resolve to a slice
 - Target parameter must be variadic

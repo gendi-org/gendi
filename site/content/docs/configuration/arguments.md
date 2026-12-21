@@ -164,7 +164,7 @@ services:
 ```
 
 **Spread Rules:**
-- Only one `!spread:` per constructor call
+- Use at most one `!spread:` per constructor call. Do not nest `!spread:` operators.
 - Must be the last argument
 - Inner expression must resolve to a slice
 - Target parameter must be variadic
@@ -179,8 +179,8 @@ Constructor arguments support multiple syntaxes:
 | `@.inner` | Inner service | `@.inner` (decorators only) |
 | `%param.name%` | Parameter | `%db_dsn%` |
 | `!tagged:tag` | Tagged collection: `[]T`, `map[string]T` or `iter.Seq2[string, T]` | `!tagged:handler` |
-| `!spread:@service` | Spread service slice | `!spread:@handlers` |
-| `!spread:!tagged:tag` | Spread tagged slice | `!spread:!tagged:middleware` |
+| `!spread:@service` | Expand a service slice once | `!spread:@handlers` |
+| `!spread:!tagged:tag` | Expand a tagged slice once | `!spread:!tagged:middleware` |
 | `!go:pkg.Symbol` | Go package-level var/const | `!go:os.Stdout` |
 | `!field:@service.Field` | Service field access | `!field:@config.Host` |
 | `!field:!go:pkg.Symbol.Field` | Go symbol field access | `!field:!go:http.DefaultClient.Timeout` |

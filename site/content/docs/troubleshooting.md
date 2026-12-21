@@ -67,6 +67,22 @@ objects that GenDI checks.
 Use `args: ["hello"]` to pass one string. GenDI rejects scalars and mappings
 in [`constructor.args`](configuration/services.md#constructor-arguments).
 
+## !spread: nested spread is not allowed
+
+```
+generate: phase *ir.constructorResolverPhase apply: /path/to/myapp/gendi.yaml:8:14: service "result" arg[0]: !spread: nested spread is not allowed
+ 4 |   result:
+ 5 |     public: true
+ 6 |     constructor:
+ 7 |       func: path.Join
+ 8 |       args: ["!spread:!spread:@value"]
+                  ^
+```
+
+Remove the second `!spread:` prefix. Use `!spread:@value` for a service that
+returns a slice. Use `!spread:!tagged:part` for a tagged collection.
+See [Spread Operator](configuration/arguments.md#spread-operator).
+
 ## service ID 404 is not a string, quote it
 
 ```
