@@ -807,6 +807,22 @@ func TestSpreadArguments(t *testing.T) {
 			wantContains: []string{"NewServer(", "...", "handler"},
 		},
 		{
+			name: "two spreads",
+			cfg: &di.Config{Services: map[string]di.Service{
+				"result": {
+					Public: true,
+					Constructor: di.Constructor{
+						Func: "path.Join",
+						Args: []di.Argument{
+							{Kind: di.ArgTagged, Value: "first", Spread: true},
+							{Kind: di.ArgTagged, Value: "second", Spread: true},
+						},
+					},
+				},
+			}},
+			wantErrContains: []string{"only one spread allowed"},
+		},
+		{
 			name: "after regular argument",
 			cfg: &di.Config{
 				Services: map[string]di.Service{

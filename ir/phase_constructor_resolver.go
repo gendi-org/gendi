@@ -89,6 +89,33 @@ func (r *constructorResolverPhase) resolveAlias(container *Container, svc *Servi
 	return nil
 }
 
+func (r *constructorResolverPhase) validateSpreadPosition(svcID string, cons *Constructor, args []di.Argument) error {
+	spread := -1
+	for i, arg := range args {
+		if !arg.Spread {
+			continue
+		}
+		if !cons.Variadic {
+			return srcloc.Errorf(arg.SourceLoc, "service %q: !spread: can only be used with variadic parameters", svcID)
+		}
+		if spread >= 0 {
+			return srcloc.Errorf(arg.SourceLoc, "service %q: !spread: only one spread allowed per constructor call", svcID)
+		}
+		spread = i
+	}
+	if spread < 0 {
+		return nil
+	}
+	loc := args[spread].SourceLoc
+	if spread != len(args)-1 {
+		return srcloc.Errorf(loc, "service %q: !spread: must be the last argument", svcID)
+	}
+	if spread != len(cons.Params)-1 {
+		return srcloc.Errorf(loc, "service %q: !spread: cannot be mixed with positional variadic values", svcID)
+	}
+	return nil
+}
+
 // resolveConstructor resolves a function or method constructor
 func (r *constructorResolverPhase) resolveConstructor(container *Container, svc *Service, cfg *di.Service, resolve func(string) error) error {
 	cons := cfg.Constructor
@@ -302,61 +329,4 @@ func (r *constructorResolverPhase) resolveMethodConstructor(container *Container
 		ReturnsError: returnsErr,
 		Variadic:     sig.Variadic(),
 	}, nil
-}
-
-// validateSpreadPosition validates that spread arguments follow the rules:
-// 1. Spread requires a variadic constructor
-// 2. Only one spread is allowed per constructor call
-// 3. Spread must be the last argument and fill the variadic slot alone
-func (r *constructorResolverPhase) validateSpreadPosition(svcID string, cons *Constructor, diArgs []di.Argument) error {
-	// Find all spread arguments
-	spreadCount := 0
-	lastSpreadIdx := -1
-	for i, arg := range cons.Args {
-		if arg.Kind == SpreadArg {
-			spreadCount++
-			lastSpreadIdx = i
-		}
-	}
-
-	if spreadCount == 0 {
-		return nil // No spread, nothing to check
-	}
-
-	// A spread into a plain slice parameter would generate invalid Go.
-	if !cons.Variadic {
-		return srcloc.Errorf(diArgs[lastSpreadIdx].SourceLoc,
-			"service %q: !spread: can only be used with variadic parameters", svcID)
-	}
-
-	// Check that only one spread is present
-	if spreadCount > 1 {
-		// Find the second spread arg's location for error reporting from diArgs
-		var loc *srcloc.Location
-		count := 0
-		for i, arg := range cons.Args {
-			if arg.Kind == SpreadArg {
-				count++
-				if count == 2 {
-					loc = diArgs[i].SourceLoc
-					break
-				}
-			}
-		}
-		return srcloc.Errorf(loc, "service %q: !spread: only one spread allowed per constructor call", svcID)
-	}
-
-	// Check that spread is the last argument
-	if lastSpreadIdx != len(cons.Args)-1 {
-		return srcloc.Errorf(diArgs[lastSpreadIdx].SourceLoc, "service %q: !spread: must be the last argument", svcID)
-	}
-
-	// Go does not allow mixing positional variadic values with a spread, so
-	// the spread must occupy the variadic slot alone.
-	if lastSpreadIdx != len(cons.Params)-1 {
-		return srcloc.Errorf(diArgs[lastSpreadIdx].SourceLoc,
-			"service %q: !spread: cannot be mixed with positional variadic values", svcID)
-	}
-
-	return nil
 }
