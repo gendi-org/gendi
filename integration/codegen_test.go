@@ -9,9 +9,9 @@ import (
 	"github.com/gendi-org/gendi/pipeline"
 )
 
-func testEmitOptions(t *testing.T) pipeline.Options {
+func testEmitOptions(t *testing.T, buildTags string) pipeline.Options {
 	t.Helper()
-	opts := pipeline.Options{Out: ".", Package: "di"}
+	opts := pipeline.Options{Out: ".", Package: "di", BuildTags: buildTags}
 	if err := opts.Finalize(); err != nil {
 		t.Fatalf("finalize options: %v", err)
 	}
@@ -22,7 +22,7 @@ func testEmitOptions(t *testing.T) pipeline.Options {
 func generate(t *testing.T, cfg *di.Config) string {
 	t.Helper()
 
-	code, err := pipeline.Emit(cfg, testEmitOptions(t))
+	code, err := pipeline.Emit(cfg, testEmitOptions(t, ""))
 	if err != nil {
 		t.Fatalf("emit failed: %v", err)
 	}
@@ -33,7 +33,7 @@ func generate(t *testing.T, cfg *di.Config) string {
 func generateErr(t *testing.T, cfg *di.Config) error {
 	t.Helper()
 
-	_, err := pipeline.Emit(cfg, testEmitOptions(t))
+	_, err := pipeline.Emit(cfg, testEmitOptions(t, ""))
 	return err
 }
 
@@ -1431,10 +1431,7 @@ func TestBuildTagsReachTypeResolver(t *testing.T) {
 		},
 	}
 
-	opts := testEmitOptions(t)
-	opts.BuildTags = "taggedsvc"
-
-	code, err := pipeline.Emit(cfg, opts)
+	code, err := pipeline.Emit(cfg, testEmitOptions(t, "taggedsvc"))
 	if err != nil {
 		t.Fatalf("emit failed: %v", err)
 	}

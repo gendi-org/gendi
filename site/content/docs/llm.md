@@ -60,6 +60,11 @@ Do not give the generator its own `go.mod`.
 
 Flags: `--config`, `--out`, `--pkg`, `--container`, `--build-tags`, `--enable-pass`, `--verbose`.
 
+Use `--build-tags=foo`, `--build-tags=foo,bar`, or `--build-tags='foo && bar'`.
+GenDI uses all tags for type resolution and requires all of them in the
+generated file. Use one separator throughout the list. GenDI rejects
+empty entries, parentheses, `!`, and `||`.
+
 `go tool gendi fmt [-l] [-w] [-d] [file ...]` formats config files in the
 canonical layout, like gofmt. Each generator built around `cmd.Run` has
 this subcommand. `-l` lists the files that

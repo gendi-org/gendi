@@ -14,7 +14,7 @@ go tool gendi [flags]
 | `--out string` | Output directory or file | required |
 | `--pkg string` | Go package name | required |
 | `--container string` | Container struct name | default `Container` |
-| `--build-tags string` | Go build tags | used for type resolution *and* emitted as the generated file's `//go:build` header |
+| `--build-tags string` | Go build tags separated by commas or && | [All tags are required](#build-tags) |
 | `--enable-pass value` | Enable a specific compiler pass (can be specified multiple times) | |
 | `--verbose` | Verbose logging | prints the path of the file that was written |
 
@@ -23,6 +23,21 @@ A successful run is otherwise silent.
 The generator writes the output to a temporary file in the same directory and
 then renames it. A failed run exits with status 1 and does not change the
 existing output file.
+
+## Build Tags
+
+Use one tag (`--build-tags=integration`) or a list of tags. Use the same
+separator throughout the list. GenDI accepts commas or `&&` with optional
+spaces. Quote the value if it contains spaces or `&&`.
+
+Both `--build-tags=foo,bar` and `--build-tags='foo && bar'` select the same
+files for type resolution. GenDI writes `//go:build foo && bar` so that Go
+includes the container only when both tags apply. Build the package with
+`go build -tags=foo,bar`.
+
+Each tag must contain only letters, digits, underscores, or periods.
+GenDI rejects empty entries, parentheses, `!`, and `||`. If you omit the flag
+or pass an empty value, GenDI adds no build constraint.
 
 ## Selectable Passes
 

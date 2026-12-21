@@ -7,6 +7,44 @@ import (
 	"testing"
 )
 
+func TestFinalizeBuildTags(t *testing.T) {
+	for _, tt := range []struct {
+		input, list, expr string
+	}{
+		{"", "", ""},
+		{"one", "one", "one"},
+		{"one,two", "one,two", "one && two"},
+		{"foo && bar", "foo,bar", "foo && bar"},
+		{" foo_1, bar.baz, qux ", "foo_1,bar.baz,qux", "foo_1 && bar.baz && qux"},
+	} {
+		t.Run(tt.input, func(t *testing.T) {
+			opts := Options{Out: ".", Package: "di", BuildTags: tt.input}
+			if err := opts.Finalize(); err != nil {
+				t.Fatal(err)
+			}
+			list, expr := opts.BuildTags, opts.BuildConstraint()
+			if list != tt.list || expr != tt.expr {
+				t.Errorf("got (%q, %q), want (%q, %q)", list, expr, tt.list, tt.expr)
+			}
+		})
+	}
+}
+
+func TestFinalizeRejectsInvalidBuildTags(t *testing.T) {
+	for _, input := range []string{
+		" ", ",foo", "foo,", "foo,,bar", "foo &&", "foo && bar,baz",
+		"foo || bar", "!foo", "(foo)", "foo bar", "foo-bar", "foo\n,bar",
+	} {
+		t.Run(input, func(t *testing.T) {
+			opts := Options{Out: ".", Package: "di", BuildTags: input}
+			err := opts.Finalize()
+			if err == nil || !strings.Contains(err.Error(), "--build-tags") {
+				t.Fatalf("expected a --build-tags error for %q, got %v", input, err)
+			}
+		})
+	}
+}
+
 // Module info is derived from the output location — the generated file's
 // package identity is defined by the module that will contain it — never
 // from the process working directory.

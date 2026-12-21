@@ -26,7 +26,7 @@ func Emit(cfg *di.Config, opts Options) ([]byte, error) {
 			generator.Options{
 				Package:       opts.Package,
 				Container:     opts.Container,
-				BuildTags:     opts.BuildTags,
+				BuildTags:     opts.BuildConstraint(),
 				OutputPkgPath: opts.OutputPkgPath,
 			},
 			compiled.Config, genCtx,

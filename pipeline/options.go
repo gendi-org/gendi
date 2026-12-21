@@ -3,6 +3,7 @@ package pipeline
 import (
 	"errors"
 	"fmt"
+	"go/build/constraint"
 	"os"
 	"path/filepath"
 	"strings"
@@ -25,6 +26,38 @@ type Options struct {
 	// Optional
 	BuildTags string
 	Verbose   bool
+}
+
+// BuildConstraint returns the expression for //go:build without the directive.
+// It returns an empty string if no tags apply. Call Finalize first.
+func (o *Options) BuildConstraint() string {
+	return strings.ReplaceAll(o.BuildTags, ",", " && ")
+}
+
+func (o *Options) normalizeBuildTags() error {
+	if o.BuildTags == "" {
+		return nil
+	}
+
+	sep := "&&"
+	if strings.Contains(o.BuildTags, ",") {
+		sep = ","
+	}
+	var tags []string
+	for part := range strings.SplitSeq(o.BuildTags, sep) {
+		tag := strings.TrimSpace(part)
+		if tag == "" || strings.ContainsAny(part, "&|!()\r\n") {
+			return fmt.Errorf("--build-tags: expected tags separated by commas or &&, got %q", o.BuildTags)
+		}
+		tags = append(tags, tag)
+	}
+
+	// Let Go check the tag names and the size of the complete expression.
+	o.BuildTags = strings.Join(tags, ",")
+	if _, err := constraint.Parse("//go:build " + o.BuildConstraint()); err != nil {
+		return fmt.Errorf("--build-tags: %w", err)
+	}
+	return nil
 }
 
 func (o *Options) computeOutput(out string) (string, error) {
@@ -59,6 +92,10 @@ func (o *Options) Finalize() error {
 
 	if o.Package == "" {
 		return errors.New("package is required")
+	}
+
+	if err := o.normalizeBuildTags(); err != nil {
+		return err
 	}
 
 	// 2. Set defaults

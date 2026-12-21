@@ -36,6 +36,12 @@ func TestCLI(t *testing.T) {
     constructor:
       func: strings.NewReplacer
 `
+		taggedConfig = `services:
+  pair:
+    constructor:
+      func: github.com/gendi-org/gendi/generator/testdata/tagged.NewPair
+    public: true
+`
 		oldContainer = "// old container\n"
 		getter       = "func (c *Container) GetReplacer() (*strings.Replacer, error) {"
 	)
@@ -53,7 +59,8 @@ func TestCLI(t *testing.T) {
 		// test does not own, such as the usage text of the flag package.
 		wantStderrContains string
 		// wantFile is a substring of the output file after the run.
-		wantFile string
+		wantFile  string
+		buildTags string
 	}{
 		{
 			name:       "generates the container",
@@ -61,6 +68,28 @@ func TestCLI(t *testing.T) {
 			args:       []string{"--config=gendi.yaml", "--out=internal/di", "--pkg=di", "--verbose"},
 			wantStderr: "generated internal/di/container_gen.go\n",
 			wantFile:   getter,
+		},
+		{
+			name:      "comma-separated build tags",
+			config:    taggedConfig,
+			args:      []string{"--config=gendi.yaml", "--out=internal/di", "--pkg=di", "--build-tags=foo,bar"},
+			wantFile:  "//go:build foo && bar\n",
+			buildTags: "foo,bar",
+		},
+		{
+			name:      "build tags with AND",
+			config:    taggedConfig,
+			args:      []string{"--config=gendi.yaml", "--out=internal/di", "--pkg=di", "--build-tags=foo&&bar"},
+			wantFile:  "//go:build foo && bar\n",
+			buildTags: "foo,bar",
+		},
+		{
+			name:       "invalid build tags preserve the old file",
+			config:     publicConfig,
+			args:       []string{"--config=gendi.yaml", "--out=internal/di", "--pkg=di", "--build-tags=foo || bar"},
+			wantExit:   1,
+			wantStderr: "config finalize: --build-tags: expected tags separated by commas or &&, got \"foo || bar\"\n",
+			wantFile:   oldContainer,
 		},
 		{
 			name:     "selectable pass makes the service public",
@@ -173,6 +202,13 @@ func TestCLI(t *testing.T) {
 			}
 			if !strings.Contains(string(got), tc.wantFile) {
 				t.Errorf("output file does not contain %q:\n%s", tc.wantFile, got)
+			}
+			if tc.buildTags != "" {
+				compile := exec.Command("go", "build", "-tags="+tc.buildTags, "./internal/di")
+				compile.Dir = root
+				if out, err := compile.CombinedOutput(); err != nil {
+					t.Fatalf("build container: %v\n%s", err, out)
+				}
 			}
 		})
 	}

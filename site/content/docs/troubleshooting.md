@@ -186,6 +186,16 @@ The most common cause is a missing `@`: without it, `greeter` is a plain string
 literal rather than a service reference. See [Arguments](configuration/arguments.md)
 for what each prefix means.
 
+## --build-tags: expected tags separated by commas or &&
+
+```
+config finalize: --build-tags: expected tags separated by commas or &&, got "foo || bar"
+```
+
+GenDI needs one set of tags to resolve the constructor types.
+Use `--build-tags=foo,bar` if the build requires both tags. For alternative
+builds, run GenDI once for each set of [build tags](cli.md#build-tags).
+
 ## symbol NewGreeter not found in example.com/myapp/greet
 
 ```
