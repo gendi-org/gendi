@@ -1011,6 +1011,39 @@ func TestSpecialArgumentDependencyErrorsPropagated(t *testing.T) {
 	}
 }
 
+func TestParameterDefaultTargetSize(t *testing.T) {
+	t.Setenv("GOOS", "linux")
+	t.Setenv("CGO_ENABLED", "0")
+	for _, tt := range []struct {
+		constructor string
+		value       di.Literal
+		method      string
+		wantErr     string
+	}{
+		{"strconv.Itoa", di.NewIntLiteral(1 << 31), "Int", "overflows int32"},
+		{"math/bits.Len", di.NewStringLiteral("4294967296"), "Uint", "overflows uint32"},
+	} {
+		t.Run(tt.constructor, func(t *testing.T) {
+			cfg := di.NewConfig()
+			cfg.Parameters["number"] = di.Parameter{
+				Value:     tt.value,
+				SourceLoc: srcloc.NewLocation("gendi.yaml", 2, 3),
+			}
+			cfg.Services["service"] = di.Service{
+				Constructor: di.Constructor{
+					Func: tt.constructor,
+					Args: []di.Argument{{Kind: di.ArgParam, Value: "number"}},
+				},
+				Public: true,
+			}
+			t.Setenv("GOARCH", "386")
+			assertCodegen(t, cfg, nil, nil, []string{"gendi.yaml:2:3", `parameter "number" default`, tt.wantErr})
+			t.Setenv("GOARCH", "amd64")
+			assertCodegen(t, cfg, []string{"paramsResolver." + tt.method + `("number")`}, nil, nil)
+		})
+	}
+}
+
 func TestTargetIntegerSize(t *testing.T) {
 	t.Setenv("GOOS", "linux")
 	t.Setenv("CGO_ENABLED", "0")

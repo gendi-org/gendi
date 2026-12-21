@@ -50,7 +50,7 @@ func NewBuilder(resolver TypeResolver) *Builder {
 
 		// Phase 3: Validate and analyze
 		&validatorPhase{},
-		&paramDefaultValidatorPhase{},
+		&paramDefaultValidatorPhase{sizes: sizes},
 
 		// Phase 4: Optimizations
 		&unreachablePrunePhase{},

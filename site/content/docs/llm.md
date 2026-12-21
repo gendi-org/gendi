@@ -187,6 +187,9 @@ targets and non-convertible defaults fail at generation time; runtime
 provider values are checked at construction with parameter name, service ID,
 argument index, raw and target types in the error.
 
+For `int`, `uint`, and named types with these underlying types, GenDI
+checks defaults against the range of the target architecture.
+
 ## Tagged Collections
 
 - Key of a service in a map or a sequence: the tag attribute `id` (reserved,

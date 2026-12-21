@@ -419,6 +419,23 @@ Mark it `public: true`, reach it from something public, or generate with
 `--enable-pass=expose-all` for a test container. See
 [Aliases and Visibility](configuration/visibility.md).
 
+## parameter "number" default: int on a 32-bit target
+
+```
+generate: phase *ir.paramDefaultValidatorPhase apply: /path/to/myapp/default.yaml:2:11: service "itoa" arg[0]: parameter "number" default: int on a 32-bit target: cannot cast int64 2147483648 to int32: value overflows int32
+1 | parameters:
+2 |   number: 2147483648
+              ^
+3 | services:
+4 |   itoa:
+5 |     public: true
+6 |     constructor:
+```
+
+The maximum value of `int` on this target is 2147483647. Check `GOARCH`.
+If the target is correct, reduce the default or use a constructor that
+accepts `int64`. See [Generation-Time Validation](configuration/parameters.md#generation-time-validation).
+
 ## parameter "x": parameter not found
 
 ```

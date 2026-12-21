@@ -38,7 +38,7 @@
       }
     },
     "parameters": {
-      "description": "Parameter default values (plain scalars; the target type is taken from each constructor argument). Each name must be a YAML string: quote a name such as 404, true, or ~",
+      "description": "Use plain scalars for parameter defaults. Each constructor argument determines the target type. GenDI checks int and uint defaults against the range of the target architecture. Quote names such as 404, true, or ~ to make them YAML strings.",
       "type": "object",
       "additionalProperties": {
         "type": ["string", "number", "integer", "boolean"]

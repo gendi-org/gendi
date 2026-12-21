@@ -157,6 +157,11 @@ Declared defaults are validated during generation by executing the real
 `timeout: "5x"` injected as `time.Duration` fails generation, not startup.
 Values supplied by a runtime provider are checked at construction time.
 
+For `int` and `uint`, GenDI checks the default against the range of the
+target architecture. The same rule applies to named types with these
+underlying types. Use the same `GOARCH` for generation and compilation.
+For example, an `int` accepts `2147483648` on `amd64` and rejects it on `386`.
+
 Validation runs before pruning and covers every injection site, including
 those of services that are later pruned as unreachable. A parameter with no
 injection site at all has no target type to validate against; it is neither
