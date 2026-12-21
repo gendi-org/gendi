@@ -277,22 +277,12 @@ func (p *Parser) convertArgumentWithFile(raw *RawArgument, filePath string) (di.
 	loc := newLocation(filePath, raw.Node)
 
 	if raw.Value != nil {
-		kind, val, err := ParseArgumentString(*raw.Value)
+		arg, err := ParseArgumentString(*raw.Value)
 		if err != nil {
 			return di.Argument{}, srcloc.Errorf(loc, "%s", err)
 		}
-		if kind != di.ArgLiteral {
-			return di.Argument{
-				Kind:      kind,
-				Value:     val,
-				SourceLoc: loc,
-			}, nil
-		}
-		return di.Argument{
-			Kind:      di.ArgLiteral,
-			Literal:   di.NewStringLiteral(*raw.Value),
-			SourceLoc: loc,
-		}, nil
+		arg.SourceLoc = loc
+		return arg, nil
 	}
 
 	if raw.Node != nil {

@@ -124,6 +124,11 @@ func (p *MyPass) Process(cfg *di.Config) (*di.Config, error) {
 
 **Important:** Services, parameters, and tags are value types. Always write back to the map after modification.
 
+When a pass replaces a service reference, preserve the
+[spread operator](./configuration/arguments.md#spread-operator).
+For example, change only the service ID to redirect both `@handlers` and
+`!spread:@handlers`. Both arguments have the same kind and service ID.
+
 ### Adding Services
 
 ```go

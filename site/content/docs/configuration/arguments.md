@@ -147,7 +147,17 @@ services:
 
 ### Spread Operator
 
-Unpack slices into variadic parameters using `!spread:`:
+Prefix a slice argument with `!spread:` to pass its elements to a variadic
+parameter. The slice can come from a service, a tagged collection, a Go
+variable, or a field of a service or Go variable.
+
+For a parameter of type `...T`, Go must allow assignment of the variable
+or field to `[]T`. A direct [service reference](#service-references) also
+supports slice conversion.
+
+GenDI resolves `$this` in both `!spread:!go:$this.Parts` and
+`!spread:!field:!go:$this.Defaults.Parts` relative to the file that contains
+the argument.
 
 ```yaml
 services:
@@ -173,10 +183,9 @@ services:
 ```
 
 **Spread Rules:**
-- Use at most one `!spread:` per constructor call. Do not nest `!spread:` operators.
-- Must be the last argument
-- Inner expression must resolve to a slice
-- Target parameter must be variadic
+- Use at most one `!spread:` per constructor call. The YAML loader rejects
+  nested `!spread:` operators.
+- Put the spread last. Do not pass other values to the same variadic parameter.
 
 ## Argument Syntax
 
@@ -190,6 +199,9 @@ Constructor arguments support multiple syntaxes:
 | `!tagged:tag` | Tagged collection: `[]T`, `map[string]T` or `iter.Seq2[string, T]` | `!tagged:handler` |
 | `!spread:@service` | Expand a service slice once | `!spread:@handlers` |
 | `!spread:!tagged:tag` | Expand a tagged slice once | `!spread:!tagged:middleware` |
+| `!spread:!go:pkg.Symbol` | Expand a slice from a Go variable | `!spread:!go:os.Args` |
+| `!spread:!field:@service.Field` | Expand a slice from a service field | `!spread:!field:@command.Args` |
+| `!spread:!field:!go:pkg.Symbol.Field` | Expand a slice from a field of a Go variable | `!spread:!field:!go:go/build.Default.ReleaseTags` |
 | `!go:pkg.Symbol` | Go package-level var/const | `!go:os.Stdout` |
 | `!field:@service.Field` | Service field access | `!field:@config.Host` |
 | `!field:!go:pkg.Symbol.Field` | Go symbol field access | `!field:!go:http.DefaultClient.Timeout` |

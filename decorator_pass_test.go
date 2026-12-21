@@ -307,7 +307,7 @@ func TestDecoratorPassErrors(t *testing.T) {
 						Decorates: "base",
 						Constructor: Constructor{
 							Func: "app.NewDecorator",
-							Args: []Argument{{Kind: ArgSpread, Value: "@.inner"}},
+							Args: []Argument{{Kind: ArgInner, Value: "@.inner", Spread: true}},
 						},
 					},
 				},
@@ -445,7 +445,7 @@ func TestDecoratorPassErrorLocation(t *testing.T) {
 					Decorates: "base",
 					Constructor: Constructor{
 						Func: "app.NewDec",
-						Args: []Argument{{Kind: ArgSpread, Value: "@.inner", SourceLoc: loc(7)}},
+						Args: []Argument{{Kind: ArgInner, Value: "@.inner", Spread: true, SourceLoc: loc(7)}},
 					},
 					SourceLoc: loc(4),
 				},

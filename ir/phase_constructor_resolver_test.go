@@ -150,7 +150,7 @@ func TestSpreadIntoNonVariadicRejected(t *testing.T) {
 	cfg.Services["list"] = di.Service{
 		Constructor: di.Constructor{
 			Func: "test/app.NewList",
-			Args: []di.Argument{{Kind: di.ArgSpread, Value: "@nums"}},
+			Args: []di.Argument{{Kind: di.ArgServiceRef, Value: "nums", Spread: true}},
 		},
 	}
 	cfg.Services["nums"] = di.Service{
@@ -194,7 +194,7 @@ func TestSpreadMixedWithPositionalVariadicRejected(t *testing.T) {
 			Func: "test/app.NewSum",
 			Args: []di.Argument{
 				{Kind: di.ArgLiteral, Literal: di.NewIntLiteral(1)},
-				{Kind: di.ArgSpread, Value: "@nums"},
+				{Kind: di.ArgServiceRef, Value: "nums", Spread: true},
 			},
 		},
 	}

@@ -103,8 +103,11 @@ Each item can use one of these forms.
 - `!tagged:tag.name` tagged injection; the parameter type selects the shape:
   `[]T`, `map[string]T` or `iter.Seq2[string, T]` (key and service, in order).
   Map and sequence keys are `string` only
-- `!spread:@service` spread slice into variadic
-- `!spread:!tagged:tag` spread tagged collection into variadic
+- `!spread:@service` expands a slice from a service
+- `!spread:!tagged:tag` expands a tagged collection
+- `!spread:!go:pkg.Symbol` expands a slice from a Go variable such as `os.Args`
+- `!spread:!field:@service.Field` expands a slice from a service field
+- `!spread:!field:!go:pkg.Symbol.Field` expands a slice from a field of a Go variable
 - `!go:pkg.Symbol` Go package-level var/const (e.g. `!go:os.Stdout`)
 - `!field:@service.Field` field access on service (e.g. `!field:@config.Host`)
 - `!field:!go:pkg.Symbol.Field` field access on Go symbol (e.g. `!field:!go:http.DefaultClient.Timeout`)
@@ -118,6 +121,7 @@ Method constructors are configured via the `constructor.method` field
 
 `$this.` in `type` and `func` fields, a tag's `element_type`, `!go:` arguments,
 and `!field:!go:` arguments resolves to the Go package path of the config file.
+This also applies to `!spread:!go:$this.Parts` and `!spread:!field:!go:$this.Defaults.Parts`.
 The `method` field takes no `$this` — it addresses a service, not a package. A config file
 outside a Go module cannot use `$this`: generation fails with
 `resolve $this: no go.mod found` at the value.
@@ -197,10 +201,13 @@ argument index, raw and target types in the error.
 
 ## Spread Rules
 
-- Use at most one `!spread:` per constructor call. Do not nest `!spread:` operators.
-- Must be the last argument
-- Inner expression must resolve to a slice
-- Target parameter must be variadic
+- `!spread:!tagged:name` needs no tag declaration. If no service has that tag,
+  the constructor receives zero variadic arguments.
+- Use at most one `!spread:` per constructor call. The YAML loader rejects
+  nested `!spread:` operators.
+- Put the spread last. Do not pass other values to the same variadic parameter.
+- For a parameter of type `...T`, the argument must supply a slice.
+  Go must allow assignment of a variable or field to `[]T`.
 
 ## Decorator Rules
 

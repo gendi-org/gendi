@@ -197,7 +197,7 @@ func (p *DecoratorPass) validateDecoratorArgs(decoratorID string, svc Service) e
 	for i, arg := range svc.Constructor.Args {
 		var form string
 		switch {
-		case arg.Kind == ArgSpread && arg.Value == "@.inner":
+		case arg.Kind == ArgInner && arg.Spread:
 			form = "!spread:@.inner"
 		case arg.Kind == ArgFieldAccessService && (arg.Value == ".inner" || strings.HasPrefix(arg.Value, ".inner.")):
 			form = "!field:@" + arg.Value

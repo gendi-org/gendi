@@ -70,7 +70,7 @@ in [`constructor.args`](configuration/services.md#constructor-arguments).
 ## !spread: nested spread is not allowed
 
 ```
-generate: phase *ir.constructorResolverPhase apply: /path/to/myapp/gendi.yaml:8:14: service "result" arg[0]: !spread: nested spread is not allowed
+/path/to/myapp/gendi.yaml:8:14: load config: convert /path/to/myapp/gendi.yaml: service "result": arg[0]: !spread: nested spread is not allowed
  4 |   result:
  5 |     public: true
  6 |     constructor:
@@ -423,11 +423,11 @@ generate: /path/to/myapp/gendi.yaml:6:12: service "greeter" tag "greeters": tags
 	go get github.com/gendi-org/gendi/stdlib
 ```
 
-A configuration that declares any tag needs the `github.com/gendi-org/gendi`
-module to be resolvable *from the module being generated into*, because tagged
-collections are desugared to `stdlib.MakeSeq2` during analysis. A generator of
-your own in that module satisfies this, because it requires GenDI; running a
-prebuilt binary against a module that does not require GenDI does not.
+GenDI uses `stdlib.MakeSeq2` for both declared and implicit tags.
+The target module must resolve `github.com/gendi-org/gendi/stdlib`, even if
+only a `!spread:!tagged:name` argument uses a tag. A custom generator in the
+target module already requires GenDI. If you use a prebuilt binary, add
+GenDI to the target module.
 
 The position is the first place in the configuration that uses a tag.
 

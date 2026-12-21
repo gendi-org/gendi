@@ -85,6 +85,9 @@ func TestConfigSchemaSpread(t *testing.T) {
 	}{
 		{"!spread:@value", true},
 		{"!spread:!tagged:part", true},
+		{"!spread:!go:os.Args", true},
+		{"!spread:!field:@command.Args", true},
+		{"!spread:!field:!go:go/build.Default.ReleaseTags", true},
 		{"!spread:!spread:@value", false},
 		{"!spread:!spread:!tagged:part", false},
 		{42.0, true},

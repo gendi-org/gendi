@@ -139,7 +139,7 @@ func (r *constructorResolverPhase) resolveConstructor(container *Container, svc 
 		paramType := irCons.Params[paramIdx]
 		// If this is a variadic parameter, get the slice element type
 		// Exception: for spread arguments, keep the slice type
-		if irCons.Variadic && paramIdx == len(irCons.Params)-1 && arg.Kind != di.ArgSpread {
+		if irCons.Variadic && paramIdx == len(irCons.Params)-1 && !arg.Spread {
 			if sliceType, ok := paramType.(*types.Slice); ok {
 				paramType = sliceType.Elem()
 			}

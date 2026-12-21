@@ -247,6 +247,26 @@ func TestParseArgument(t *testing.T) {
 	}
 }
 
+func TestNestedSpreadLocation(t *testing.T) {
+	for _, value := range []string{"!spread:!spread:@value", "!spread:!spread:!tagged:part"} {
+		t.Run(value, func(t *testing.T) {
+			_, err := loadConfigString(t, fmt.Sprintf(`services:
+  result:
+    constructor:
+      func: path.Join
+      args: [%q]
+`, value))
+			locErr, ok := errors.AsType[*srcloc.Error](err)
+			if !ok || locErr.Loc == nil || !strings.Contains(err.Error(), `service "result": arg[0]: !spread: nested spread is not allowed`) {
+				t.Fatalf("expected a located nested spread error, got %v", err)
+			}
+			if locErr.Loc.Line != 5 || locErr.Loc.Column != 14 {
+				t.Errorf("location = %v, want line 5, column 14", locErr.Loc)
+			}
+		})
+	}
+}
+
 func TestServiceDefaults(t *testing.T) {
 	tests := []struct {
 		name                  string
@@ -846,44 +866,32 @@ func TestConvertArgumentEmpty(t *testing.T) {
 
 func TestThisSubstitutionInGoAndFieldArgs(t *testing.T) {
 	p := NewParser()
-
-	t.Run("go_ref_this", func(t *testing.T) {
-		goVal := "!go:$this.DefaultLevel"
-		raw := &RawService{
-			Constructor: RawConstructor{
+	for _, tt := range []struct {
+		input  string
+		kind   di.ArgumentKind
+		value  string
+		spread bool
+	}{
+		{"!go:$this.DefaultLevel", di.ArgGoRef, "github.com/app.DefaultLevel", false},
+		{"!field:!go:$this.DefaultCfg.Host", di.ArgFieldAccessGo, "github.com/app.DefaultCfg.Host", false},
+		{"!spread:!go:$this.Parts", di.ArgGoRef, "github.com/app.Parts", true},
+		{"!spread:!field:!go:$this.Defaults.Parts", di.ArgFieldAccessGo, "github.com/app.Defaults.Parts", true},
+	} {
+		t.Run(tt.input, func(t *testing.T) {
+			raw := &RawService{Constructor: RawConstructor{
 				Func: "pkg.New",
-				Args: []RawArgument{{Value: &goVal}},
-			},
-		}
-		svc, err := p.convertServiceWithPackageAndFile(raw, nil, thisPackage{path: "github.com/app"}, "")
-		if err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-		if svc.Constructor.Args[0].Value != "github.com/app.DefaultLevel" {
-			t.Fatalf("expected substituted go ref, got: %s", svc.Constructor.Args[0].Value)
-		}
-	})
-
-	t.Run("field_go_ref_this", func(t *testing.T) {
-		fieldVal := "!field:!go:$this.DefaultCfg.Host"
-		raw := &RawService{
-			Constructor: RawConstructor{
-				Func: "pkg.New",
-				Args: []RawArgument{{Value: &fieldVal}},
-			},
-		}
-		svc, err := p.convertServiceWithPackageAndFile(raw, nil, thisPackage{path: "github.com/app"}, "")
-		if err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-		if svc.Constructor.Args[0].Kind != di.ArgFieldAccessGo {
-			t.Fatalf("expected ArgFieldAccessGo, got: %d", svc.Constructor.Args[0].Kind)
-		}
-		expected := "github.com/app.DefaultCfg.Host"
-		if svc.Constructor.Args[0].Value != expected {
-			t.Fatalf("expected %q, got: %q", expected, svc.Constructor.Args[0].Value)
-		}
-	})
+				Args: []RawArgument{{Value: &tt.input}},
+			}}
+			svc, err := p.convertServiceWithPackageAndFile(raw, nil, thisPackage{path: "github.com/app"}, "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			arg := svc.Constructor.Args[0]
+			if arg.Kind != tt.kind || arg.Value != tt.value || arg.Spread != tt.spread {
+				t.Errorf("got %+v, want kind %v, value %q, spread %t", arg, tt.kind, tt.value, tt.spread)
+			}
+		})
+	}
 }
 
 func TestTagAutoconfigureParsed(t *testing.T) {

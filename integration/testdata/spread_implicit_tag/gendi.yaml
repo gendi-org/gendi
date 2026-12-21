@@ -1,0 +1,6 @@
+services:
+  value:
+    public: true
+    constructor:
+      func: path.Join
+      args: ["!spread:!tagged:t"]

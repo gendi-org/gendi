@@ -7,6 +7,7 @@ import (
 
 	di "github.com/gendi-org/gendi"
 	"github.com/gendi-org/gendi/pipeline"
+	"github.com/gendi-org/gendi/yaml"
 )
 
 func testEmitOptions(t *testing.T, buildTags string) pipeline.Options {
@@ -762,7 +763,7 @@ func TestSpreadArguments(t *testing.T) {
 						Constructor: di.Constructor{
 							Func: "github.com/gendi-org/gendi/generator/testdata/app.NewServer",
 							Args: []di.Argument{
-								{Kind: di.ArgSpread, Value: "@all_handlers"},
+								{Kind: di.ArgServiceRef, Value: "all_handlers", Spread: true},
 							},
 						},
 						Public: true,
@@ -796,7 +797,7 @@ func TestSpreadArguments(t *testing.T) {
 						Constructor: di.Constructor{
 							Func: "github.com/gendi-org/gendi/generator/testdata/app.NewServer",
 							Args: []di.Argument{
-								{Kind: di.ArgSpread, Value: "!tagged:handler"},
+								{Kind: di.ArgTagged, Value: "handler", Spread: true},
 							},
 						},
 						Public: true,
@@ -834,7 +835,7 @@ func TestSpreadArguments(t *testing.T) {
 							Func: "github.com/gendi-org/gendi/generator/testdata/app.NewPrefixedServer",
 							Args: []di.Argument{
 								{Kind: di.ArgLiteral, Literal: di.NewStringLiteral("api")},
-								{Kind: di.ArgSpread, Value: "@more_handlers"},
+								{Kind: di.ArgServiceRef, Value: "more_handlers", Spread: true},
 							},
 						},
 						Public: true,
@@ -866,7 +867,7 @@ func TestSpreadArguments(t *testing.T) {
 							Func: "github.com/gendi-org/gendi/generator/testdata/app.NewServer",
 							Args: []di.Argument{
 								{Kind: di.ArgServiceRef, Value: "handler.a"},
-								{Kind: di.ArgSpread, Value: "@more_handlers"},
+								{Kind: di.ArgServiceRef, Value: "more_handlers", Spread: true},
 							},
 						},
 						Public: true,
@@ -880,6 +881,36 @@ func TestSpreadArguments(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			assertCodegen(t, tt.cfg, tt.wantContains, nil, tt.wantErrContains)
+		})
+	}
+}
+
+func TestSpreadVariablesAndFields(t *testing.T) {
+	for _, tt := range []struct {
+		arg  string
+		want string
+	}{
+		{"!spread:!go:os.Args", "path.Join(os.Args...)"},
+		{"!spread:!field:@command.Args", "path.Join(arg0_command.Args...)"},
+		{"!spread:!field:!go:go/build.Default.ReleaseTags", "path.Join(build.Default.ReleaseTags...)"},
+	} {
+		t.Run(tt.arg, func(t *testing.T) {
+			arg, err := yaml.ParseArgumentString(tt.arg)
+			if err != nil {
+				t.Fatal(err)
+			}
+			cfg := di.NewConfig()
+			if arg.Kind == di.ArgFieldAccessService {
+				cfg.Services["command"] = di.Service{Constructor: di.Constructor{
+					Func: "os/exec.Command",
+					Args: []di.Argument{{Kind: di.ArgLiteral, Literal: di.NewStringLiteral("./tool")}},
+				}}
+			}
+			cfg.Services["result"] = di.Service{
+				Public:      true,
+				Constructor: di.Constructor{Func: "path.Join", Args: []di.Argument{arg}},
+			}
+			assertCodegen(t, cfg, []string{tt.want}, nil, nil)
 		})
 	}
 }
@@ -911,7 +942,7 @@ func TestSpecialArgumentDependencyErrorsPropagated(t *testing.T) {
 					"server": {
 						Constructor: di.Constructor{
 							Func: appPkg + ".NewServer",
-							Args: []di.Argument{{Kind: di.ArgSpread, Value: "@all_handlers"}},
+							Args: []di.Argument{{Kind: di.ArgServiceRef, Value: "all_handlers", Spread: true}},
 						},
 						Public: true,
 					},
@@ -1120,7 +1151,7 @@ func TestDecoratorSpreadInnerRejected(t *testing.T) {
 				Constructor: di.Constructor{
 					Func: "github.com/gendi-org/gendi/generator/testdata/app.NewServiceDecoratorA",
 					Args: []di.Argument{
-						{Kind: di.ArgSpread, Value: "@.inner"},
+						{Kind: di.ArgInner, Value: "@.inner", Spread: true},
 					},
 				},
 				Decorates: "svc",
@@ -1715,7 +1746,7 @@ func TestKeyedTaggedCodegen(t *testing.T) {
 			cfg: &di.Config{
 				Tags: handlerTag,
 				Services: withConsumer(handlers(map[string]any{"id": "b"}), "server", ".NewServer",
-					di.Argument{Kind: di.ArgSpread, Value: "!tagged:handler"}),
+					di.Argument{Kind: di.ArgTagged, Value: "handler", Spread: true}),
 			},
 			wantContains: []string{"return app.NewServer(arg0_tagged_handler...), nil"},
 		},

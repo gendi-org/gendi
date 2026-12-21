@@ -108,6 +108,18 @@ func TestBuildLocatesPackageErrors(t *testing.T) {
 			want:    []string{`gendi.yaml:7:5: service "svc" tag "h": tags need the gendi module: ` + missing("github.com/gendi-org/gendi/stdlib")},
 		},
 		{
+			name: "stdlib for a spread of an implicit tag",
+			cfg: &di.Config{Services: map[string]di.Service{
+				"svc": {Constructor: di.Constructor{
+					Func:      "path.Join",
+					Args:      []di.Argument{{Kind: di.ArgTagged, Value: "t", Spread: true, SourceLoc: loc(3)}},
+					SourceLoc: loc(2),
+				}, Public: true, SourceLoc: loc(1)},
+			}},
+			noGendi: true,
+			want:    []string{`gendi.yaml:3:5: service "svc" arg[0]: tags need the gendi module: ` + missing("github.com/gendi-org/gendi/stdlib")},
+		},
+		{
 			// The tags of an alias are an error by themselves. They must
 			// not need the stdlib package, or the error about the module
 			// hides that error.

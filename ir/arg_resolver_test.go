@@ -159,19 +159,19 @@ func TestResolve(t *testing.T) {
 		},
 		{
 			name:      "spread_not_slice",
-			arg:       di.Argument{Kind: di.ArgSpread, Value: "@dep"},
+			arg:       di.Argument{Kind: di.ArgServiceRef, Value: "dep", Spread: true},
 			paramType: stringType,
 			wantErr:   "variadic parameters",
 		},
 		{
 			name:      "spread_ok",
-			arg:       di.Argument{Kind: di.ArgSpread, Value: "@handler_svc"},
+			arg:       di.Argument{Kind: di.ArgServiceRef, Value: "handler_svc", Spread: true},
 			paramType: types.NewSlice(intType),
 			wantKind:  SpreadArg,
 		},
 		{
 			name:      "spread_inner_error",
-			arg:       di.Argument{Kind: di.ArgSpread, Value: "@missing"},
+			arg:       di.Argument{Kind: di.ArgServiceRef, Value: "missing", Spread: true},
 			paramType: types.NewSlice(intType),
 			wantErr:   "unknown service",
 		},
@@ -666,27 +666,24 @@ func TestResolveLiteral(t *testing.T) {
 	}
 }
 
-func TestSpreadInvalidInnerArgument(t *testing.T) {
+func TestSpreadInvalidArgument(t *testing.T) {
 	tests := []struct {
 		name    string
-		value   string
+		arg     di.Argument
 		wantErr string
 	}{
-		{"literal", "hello", "must be a service reference or tagged collection"},
-		{"nested service", "!spread:@value", "nested spread is not allowed"},
-		{"nested tagged collection", "!spread:!tagged:part", "nested spread is not allowed"},
+		{"literal", di.Argument{Kind: di.ArgLiteral, Literal: di.NewStringLiteral("hello"), Spread: true}, "must be a service reference or tagged collection"},
+		{"unknown service", di.Argument{Kind: di.ArgServiceRef, Value: "missing", Spread: true}, `unknown service "missing"`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			container := NewContainer()
-			slice := types.NewSlice(types.Typ[types.String])
-			container.Services["value"] = &Service{ID: "value", Type: slice}
 			loc := &srcloc.Location{File: "gendi.yaml", Line: 8, Column: 14}
-			arg := di.Argument{Kind: di.ArgSpread, Value: tt.value, SourceLoc: loc}
-
-			_, err := (&argResolver{}).resolve(container, noResolve, "result", 0, arg, slice)
-			var locErr *srcloc.Error
-			if !errors.As(err, &locErr) || !strings.Contains(locErr.Message, tt.wantErr) {
+			arg := tt.arg
+			arg.SourceLoc = loc
+			slice := types.NewSlice(types.Typ[types.String])
+			_, err := (&argResolver{}).resolve(NewContainer(), noResolve, "result", 0, arg, slice)
+			locErr, ok := errors.AsType[*srcloc.Error](err)
+			if !ok || !strings.Contains(locErr.Message, tt.wantErr) {
 				t.Fatalf("expected a located error with %q, got %v", tt.wantErr, err)
 			}
 			if locErr.Loc != loc {
