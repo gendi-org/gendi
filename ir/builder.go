@@ -10,6 +10,8 @@ import (
 
 // TypeResolver resolves type strings to Go types.
 type TypeResolver interface {
+	// Sizes returns the type sizes for the target architecture.
+	Sizes() types.Sizes
 	LookupType(typeStr string) (types.Type, error)
 	LookupFunc(pkgPath, name string) (*types.Func, error)
 	LookupMethod(recv types.Type, name string) (*types.Func, error)
@@ -26,6 +28,7 @@ type Builder struct {
 
 // NewBuilder creates a new IR builder.
 func NewBuilder(resolver TypeResolver) *Builder {
+	sizes := resolver.Sizes()
 	phases := []Phase{
 		// Phase 1: Build foundational structures
 		&parameterPhase{},
@@ -33,7 +36,7 @@ func NewBuilder(resolver TypeResolver) *Builder {
 		&servicePhase{},
 
 		// Phase 2: Resolve constructors
-		&constructorResolverPhase{typeResolver: resolver, argResolver: &argResolver{typeResolver: resolver}},
+		&constructorResolverPhase{typeResolver: resolver, argResolver: newArgResolver(resolver, sizes)},
 		&serviceRefResolverPhase{},
 		&autoTagPhase{},
 		// Desugar tags into synthetic services (links services to tags, creates tag services, rewrites args)
@@ -43,7 +46,7 @@ func NewBuilder(resolver TypeResolver) *Builder {
 
 		// Phase 3: Validate and analyze
 		&validatorPhase{},
-		&paramDefaultValidatorPhase{},
+		&paramDefaultValidatorPhase{sizes: sizes},
 
 		// Phase 4: Optimizations
 		&unreachablePrunePhase{},

@@ -191,6 +191,32 @@ glob that matches nothing under an existing directory is a silent no-op, so a
 mistyped import path leaves its services undeclared without complaining. See
 [Imports](configuration/imports.md).
 
+## go reference "math.MaxUint16": 65535 overflows byte
+
+```
+generate: phase *ir.constructorResolverPhase apply: /path/to/myapp/gendi.yaml:6:14: service "narrow" arg[0]: go reference "math.MaxUint16": 65535 overflows byte
+ 2 |   narrow:
+ 3 |     public: true
+ 4 |     constructor:
+ 5 |       func: "$this.Narrow"
+ 6 |       args: ["!go:math.MaxUint16"]
+                  ^
+```
+
+The parameter accepts values from 0 to 255. Use `!go:math.MaxUint8` for the
+maximum byte value. If the constructor needs 65535, change the parameter
+type to `uint16`. See [Go References](configuration/arguments.md#go-references).
+
+## go reference "math.Pi": cannot represent 3.14159265358979323846264338327950288419716939937510582097494459 as byte
+
+The value is within the range of a byte, but it has a fractional part.
+Use an integer constant or change the parameter type to `float64`.
+
+## cannot represent float literal 3.14 as byte
+
+GenDI applies the same check to a numeric literal and an untyped Go
+constant. A `byte` accepts `3.0` because it has no fractional part.
+
 ## cannot use string literal "oops" as \*example.com/myapp/greet.Greeter
 
 ```
@@ -392,6 +418,23 @@ neither public nor reachable is pruned after validation.
 Mark it `public: true`, reach it from something public, or generate with
 `--enable-pass=expose-all` for a test container. See
 [Aliases and Visibility](configuration/visibility.md).
+
+## parameter "number" default: int on a 32-bit target
+
+```
+generate: phase *ir.paramDefaultValidatorPhase apply: /path/to/myapp/default.yaml:2:11: service "itoa" arg[0]: parameter "number" default: int on a 32-bit target: cannot cast int64 2147483648 to int32: value overflows int32
+1 | parameters:
+2 |   number: 2147483648
+              ^
+3 | services:
+4 |   itoa:
+5 |     public: true
+6 |     constructor:
+```
+
+The maximum value of `int` on this target is 2147483647. Check `GOARCH`.
+If the target is correct, reduce the default or use a constructor that
+accepts `int64`. See [Generation-Time Validation](configuration/parameters.md#generation-time-validation).
 
 ## parameter "x": parameter not found
 

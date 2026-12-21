@@ -69,6 +69,17 @@ services:
 - Makes configuration more portable
 - Clearer intent (local vs external types)
 
+### Go References
+
+Use `!go:pkg.Symbol` to pass a Go variable or constant from a package.
+For a variable or a typed constant, Go must allow assignment to the parameter.
+For an untyped constant, GenDI also checks whether the parameter type can
+represent the value. For an interface parameter, Go first converts the
+constant to its default type.
+
+A `byte` parameter accepts `!go:math.MaxUint8` (255). GenDI rejects
+`!go:math.MaxUint16` (65535) at the argument location in the YAML file.
+
 ### Service References
 
 Reference other services using `@service_id`:
@@ -202,7 +213,7 @@ Constructor arguments support multiple syntaxes:
 | `!spread:!go:pkg.Symbol` | Expand a slice from a Go variable | `!spread:!go:os.Args` |
 | `!spread:!field:@service.Field` | Expand a slice from a service field | `!spread:!field:@command.Args` |
 | `!spread:!field:!go:pkg.Symbol.Field` | Expand a slice from a field of a Go variable | `!spread:!field:!go:go/build.Default.ReleaseTags` |
-| `!go:pkg.Symbol` | Go package-level var/const | `!go:os.Stdout` |
+| `!go:pkg.Symbol` | [Go variable or constant](#go-references) | `!go:os.Stdout` |
 | `!field:@service.Field` | Service field access | `!field:@config.Host` |
 | `!field:!go:pkg.Symbol.Field` | Go symbol field access | `!field:!go:http.DefaultClient.Timeout` |
 | `"string"` | String literal | `"localhost"` |
@@ -221,10 +232,29 @@ Constructor arguments support multiple syntaxes:
 GenDI validates argument types at generation time:
 
 - Service references must permit direct assignment or [slice conversion](#service-references)
-- Parameters are converted to target types
+- Parameters use the [parameter caster](./parameters.md#lookup-and-casting)
 - Tagged collections must match the element type of the slice, map or
   sequence
-- Literals are type-checked against parameters
+- GenDI applies the same Go assignment rules to numeric literals and
+  untyped constants from [Go references](#go-references).
+
+For example, a `byte` accepts `5.0` because its value is an integer.
+A `float32` accepts `0.1` because Go permits rounding to a finite value.
+The standard parameter caster rejects both conversions for numeric
+parameter values.
+
+For `int`, `uint`, and `uintptr`, GenDI uses the type sizes of the target
+architecture. This also applies when Go assigns an untyped integer to
+an interface as an `int`. Set `GOARCH` to the same value for generation
+and compilation.
+
+For a `time.Duration` parameter, use a duration string such as `"5s"`
+or an integer number of nanoseconds as the YAML literal.
+
+GenDI reads a YAML float as a `float64`. It checks the decimal value
+that it emits in Go. For an integer target, GenDI preserves the full
+integer value of that `float64`. Use a Go constant if the original value
+needs more precision than a `float64` can provide.
 
 ### Variadic Arguments
 

@@ -48,7 +48,8 @@ func TestParamDefaultValidation(t *testing.T) {
 				},
 			}
 			container := buildParamUsageContainer("p", tt.target)
-			err := (&paramDefaultValidatorPhase{}).Apply(cfg, container)
+			phase := &paramDefaultValidatorPhase{sizes: types.SizesFor("gc", "amd64")}
+			err := phase.Apply(cfg, container)
 			if tt.wantErr == "" {
 				if err != nil {
 					t.Fatalf("unexpected error: %v", err)
@@ -62,10 +63,44 @@ func TestParamDefaultValidation(t *testing.T) {
 	}
 }
 
+func TestParamDefaultIntegerRange(t *testing.T) {
+	count := newNamedType("example.com/app", "app", "Count", types.Typ[types.Uint])
+	for _, tt := range []struct {
+		name    string
+		arch    string
+		value   di.Literal
+		target  types.Type
+		wantErr string
+	}{
+		{"minimum int", "386", di.NewIntLiteral(-1 << 31), types.Typ[types.Int], ""},
+		{"below minimum int", "386", di.NewStringLiteral("-2147483649"), types.Typ[types.Int], "overflows int32"},
+		{"maximum named uint", "386", di.NewIntLiteral(1<<32 - 1), count, ""},
+		{"named uint overflow", "386", di.NewIntLiteral(1 << 32), count, "overflows uint32"},
+		{"fixed width", "386", di.NewIntLiteral(1 << 32), types.Typ[types.Int64], ""},
+		{"maximum uint", "amd64", di.NewStringLiteral("18446744073709551615"), count, ""},
+		{"negative uint", "amd64", di.NewIntLiteral(-1), count, "negative value"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			phase := &paramDefaultValidatorPhase{sizes: types.SizesFor("gc", tt.arch)}
+			err := phase.castDefault(tt.value, tt.target)
+			if tt.wantErr == "" {
+				if err != nil {
+					t.Fatal(err)
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+				t.Fatalf("expected error with %q, got %v", tt.wantErr, err)
+			}
+		})
+	}
+}
+
 func TestParamDefaultValidationSkipsRuntimeParams(t *testing.T) {
 	cfg := &di.Config{Parameters: map[string]di.Parameter{}}
 	container := buildParamUsageContainer("runtime_only", types.Typ[types.Int])
-	if err := (&paramDefaultValidatorPhase{}).Apply(cfg, container); err != nil {
+	phase := &paramDefaultValidatorPhase{sizes: types.SizesFor("gc", "amd64")}
+	if err := phase.Apply(cfg, container); err != nil {
 		t.Fatalf("runtime-only parameter must not be validated, got %v", err)
 	}
 }

@@ -172,7 +172,7 @@ func (b *literalBuilder) build(ctx *argBuildContext) (string, []string, error) {
 		}
 		return fmt.Sprintf("%d", nanos), nil, nil
 	}
-	lit, err := literalValueExpr(ctx.argument.Literal)
+	lit, err := literalValueExpr(ctx.argument.Literal, ctx.paramType)
 	if err != nil {
 		return "", nil, err
 	}

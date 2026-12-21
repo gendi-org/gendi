@@ -18,6 +18,9 @@ type testResolver struct {
 	vars map[string]types.Object // "pkg.Name" → Object
 }
 
+func (r *testResolver) Sizes() types.Sizes {
+	return types.SizesFor("gc", "amd64")
+}
 func (r *testResolver) LookupType(typeStr string) (types.Type, error) {
 	return types.Typ[types.String], nil
 }
@@ -36,6 +39,10 @@ func (r *testResolver) LookupVar(pkgPath, name string) (types.Object, error) {
 		return obj, nil
 	}
 	return nil, fmt.Errorf("symbol %s not found in %s", name, pkgPath)
+}
+
+func newTestArgResolver(resolver TypeResolver) *argResolver {
+	return newArgResolver(resolver, resolver.Sizes())
 }
 
 // noResolve is a resolveSvc callback for tests whose services already carry
@@ -63,7 +70,7 @@ func makePkgVar(pkgPath, name string, typ types.Type) types.Object {
 
 func TestTaggedElementTypeAssignable(t *testing.T) {
 	container := NewContainer()
-	r := &argResolver{}
+	r := newTestArgResolver(&testResolver{})
 	arg := di.Argument{Kind: di.ArgTagged, Value: "tag.test"}
 
 	if _, err := r.resolve(container, noResolve, "svc.one", 0, arg, types.NewSlice(types.Typ[types.Int])); err != nil {
@@ -79,7 +86,7 @@ func TestTaggedElementTypeAssignable(t *testing.T) {
 
 func TestTaggedElementTypeNotAssignable(t *testing.T) {
 	container := NewContainer()
-	r := &argResolver{}
+	r := newTestArgResolver(&testResolver{})
 	arg := di.Argument{Kind: di.ArgTagged, Value: "tag.test"}
 
 	emptyIface := types.NewInterfaceType(nil, nil)
@@ -215,7 +222,7 @@ func TestResolve(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			r := &argResolver{typeResolver: resolver}
+			r := newTestArgResolver(resolver)
 			result, err := r.resolve(container, noResolve, "svc", 0, tt.arg, tt.paramType)
 			if tt.wantErr != "" {
 				if err == nil {
@@ -310,7 +317,7 @@ func TestResolveTaggedShape(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			container := NewContainer()
-			r := &argResolver{typeResolver: &testResolver{}}
+			r := newTestArgResolver(&testResolver{})
 			arg := di.Argument{Kind: di.ArgTagged, Value: "handler"}
 			result, err := r.resolve(container, noResolve, "svc", 0, arg, tt.paramType)
 			if tt.wantErr != "" {
@@ -448,7 +455,7 @@ func TestResolveFieldAccess(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			r := &argResolver{typeResolver: resolver}
+			r := newTestArgResolver(resolver)
 			result, err := r.resolve(container, noResolve, "svc", 0, tt.arg, tt.paramType)
 			if tt.wantErr != "" {
 				if err == nil {
@@ -464,6 +471,96 @@ func TestResolveFieldAccess(t *testing.T) {
 			}
 			if result.Kind != FieldAccessArg {
 				t.Fatalf("expected FieldAccessArg, got %d", result.Kind)
+			}
+		})
+	}
+}
+
+func TestResolveUntypedConstant(t *testing.T) {
+	pkg := types.NewPackage("example.com/app", "app")
+	level := types.NewNamed(types.NewTypeName(token.NoPos, pkg, "Level", nil), types.Typ[types.Int8], nil)
+	anyType := types.Universe.Lookup("any").Type()
+	for _, tt := range []struct {
+		expr    string
+		literal di.Literal // The zero value skips the YAML case.
+		target  types.Type
+		wantErr string
+	}{
+		{"-128", di.NewIntLiteral(-128), level, ""},
+		{"-129", di.NewIntLiteral(-129), level, "overflows example.com/app.Level"},
+		{"128", di.NewIntLiteral(128), level, "overflows example.com/app.Level"},
+		{"-1", di.NewIntLiteral(-1), types.Typ[types.Uint], "overflows uint"},
+		{"1<<64 - 1", di.Literal{}, types.Typ[types.Uint64], ""},
+		{"1<<64", di.Literal{}, types.Typ[types.Uint64], "overflows uint64"},
+		{"1<<63", di.Literal{}, anyType, "overflows int"},
+		{"9223372036854775808.0", di.NewFloatLiteral(1 << 63), types.Typ[types.Uint64], ""},
+		{"18446744073709551616.0", di.NewFloatLiteral(1 << 64), types.Typ[types.Uint64], "overflows uint64"},
+		{"true", di.NewBoolLiteral(true), anyType, ""},
+		{`"255"`, di.NewStringLiteral("255"), types.Typ[types.Uint8], "cannot use"},
+		{"1.0", di.NewFloatLiteral(1), types.Typ[types.Int], ""},
+		{"1.01", di.NewFloatLiteral(1.01), types.Typ[types.Int], "cannot represent"},
+		{"1.000000000000000000001", di.Literal{}, types.Typ[types.Int], "cannot represent 1.000000000000000000001 as int"},
+		{"1.0/3", di.Literal{}, types.Typ[types.Int], "cannot represent 1/3 as int"},
+		{"0.1", di.NewFloatLiteral(0.1), types.Typ[types.Float32], ""},
+		{"3.4028235677973366e38", di.NewFloatLiteral(3.4028235677973366e38), types.Typ[types.Float32], ""},
+		{"3.402823567797337e38", di.Literal{}, types.Typ[types.Float32], "340282356779733700000000000000000000000 overflows float32"},
+		{"3.4028236e38", di.NewFloatLiteral(3.4028236e38), types.Typ[types.Float32], "overflows float32"},
+		{"1e39", di.NewFloatLiteral(1e39), types.Typ[types.Complex64], "overflows complex64"},
+		{"1e309", di.Literal{}, types.Typ[types.Float64], "overflows float64"},
+		{"1+2i", di.Literal{}, types.Typ[types.Float64], "cannot represent"},
+		{"1+1e39i", di.Literal{}, types.Typ[types.Complex64], "overflows complex64"},
+		{"1+1e39i", di.Literal{}, types.Typ[types.Complex128], ""},
+	} {
+		t.Run(tt.expr+" to "+tt.target.String(), func(t *testing.T) {
+			tv, err := types.Eval(token.NewFileSet(), nil, token.NoPos, tt.expr)
+			if err != nil {
+				t.Fatal(err)
+			}
+			c := types.NewConst(token.NoPos, pkg, "Value", tv.Type, tv.Value)
+			ref := pkg.Path() + ".Value"
+			r := newTestArgResolver(&testResolver{vars: map[string]types.Object{ref: c}})
+			args := []di.Argument{{Kind: di.ArgGoRef, Value: ref}}
+			if tt.literal.Value != nil {
+				args = append(args, di.Argument{Kind: di.ArgLiteral, Literal: tt.literal})
+			}
+			for _, arg := range args {
+				got, err := r.resolve(NewContainer(), noResolve, "svc", 0, arg, tt.target)
+				if tt.wantErr != "" {
+					if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+						t.Errorf("%+v: expected error with %q, got %v", arg, tt.wantErr, err)
+					}
+					continue
+				}
+				if err != nil {
+					t.Fatalf("%+v: %v", arg, err)
+				}
+				if arg.Kind == di.ArgGoRef && got.GoRef.Object != c {
+					t.Errorf("got %v, want %v", got.GoRef.Object, c)
+				}
+			}
+		})
+	}
+}
+
+func TestResolveLiteralUsesValidatedValue(t *testing.T) {
+	for _, tt := range []struct {
+		lit    di.Literal
+		target types.BasicKind
+		want   any
+	}{
+		{di.Literal{Kind: di.LiteralString}, types.String, ""},
+		{di.Literal{Kind: di.LiteralInt, Value: "42"}, types.Int, int64(0)},
+		{di.Literal{Kind: di.LiteralFloat}, types.Float64, float64(0)},
+		{di.Literal{Kind: di.LiteralBool}, types.Bool, false},
+	} {
+		target := types.Typ[tt.target]
+		t.Run(target.Name(), func(t *testing.T) {
+			got, err := newTestArgResolver(&testResolver{}).convertLiteral(tt.lit, target)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.Value != tt.want {
+				t.Fatalf("literal value = %#v, want %#v", got.Value, tt.want)
 			}
 		})
 	}
@@ -544,7 +641,7 @@ func TestResolveLiteral(t *testing.T) {
 			name:      "fractional_float_to_int",
 			lit:       di.NewFloatLiteral(3.14),
 			paramType: types.Typ[types.Int],
-			wantErr:   "truncated",
+			wantErr:   "cannot represent float literal 3.14 as int",
 		},
 		{
 			name:      "negative_int_to_uint",
@@ -641,7 +738,7 @@ func TestResolveLiteral(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			r := &argResolver{}
+			r := newTestArgResolver(&testResolver{})
 			arg := di.Argument{Kind: di.ArgLiteral, Literal: tt.lit}
 			result, err := r.resolve(NewContainer(), noResolve, "svc", 0, arg, tt.paramType)
 			if tt.wantErr != "" {
@@ -681,7 +778,7 @@ func TestSpreadInvalidArgument(t *testing.T) {
 			arg := tt.arg
 			arg.SourceLoc = loc
 			slice := types.NewSlice(types.Typ[types.String])
-			_, err := (&argResolver{}).resolve(NewContainer(), noResolve, "result", 0, arg, slice)
+			_, err := newTestArgResolver(&testResolver{}).resolve(NewContainer(), noResolve, "result", 0, arg, slice)
 			locErr, ok := errors.AsType[*srcloc.Error](err)
 			if !ok || !strings.Contains(locErr.Message, tt.wantErr) {
 				t.Fatalf("expected a located error with %q, got %v", tt.wantErr, err)
@@ -695,7 +792,7 @@ func TestSpreadInvalidArgument(t *testing.T) {
 
 func TestRuntimeParamContextualTypes(t *testing.T) {
 	container := NewContainer()
-	r := &argResolver{}
+	r := newTestArgResolver(&testResolver{})
 
 	arg := di.Argument{Kind: di.ArgParam, Value: "runtime.param"}
 	first, err := r.resolve(container, noResolve, "svc.one", 0, arg, types.Typ[types.String])

@@ -15,6 +15,10 @@ type funcResolver struct {
 	funcs map[string]*types.Func // "pkg.Name" → func
 }
 
+func (r *funcResolver) Sizes() types.Sizes {
+	return types.SizesFor("gc", "amd64")
+}
+
 func (r *funcResolver) LookupType(typeStr string) (types.Type, error) {
 	return nil, fmt.Errorf("not supported")
 }
@@ -84,7 +88,7 @@ func TestFieldAccessResolvesTargetFirst(t *testing.T) {
 
 	phase := &constructorResolverPhase{
 		typeResolver: resolver,
-		argResolver:  &argResolver{typeResolver: resolver},
+		argResolver:  newTestArgResolver(resolver),
 	}
 	if err := phase.Apply(cfg, container); err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -126,7 +130,7 @@ func TestFieldAccessSelfReferenceIsCycleError(t *testing.T) {
 
 	phase := &constructorResolverPhase{
 		typeResolver: resolver,
-		argResolver:  &argResolver{typeResolver: resolver},
+		argResolver:  newTestArgResolver(resolver),
 	}
 	err := phase.Apply(cfg, container)
 	if err == nil || !strings.Contains(err.Error(), "circular") {
@@ -163,7 +167,7 @@ func TestSpreadIntoNonVariadicRejected(t *testing.T) {
 
 	phase := &constructorResolverPhase{
 		typeResolver: resolver,
-		argResolver:  &argResolver{typeResolver: resolver},
+		argResolver:  newTestArgResolver(resolver),
 	}
 	err := phase.Apply(cfg, container)
 	if err == nil || !strings.Contains(err.Error(), "variadic") {
@@ -208,7 +212,7 @@ func TestSpreadMixedWithPositionalVariadicRejected(t *testing.T) {
 
 	phase := &constructorResolverPhase{
 		typeResolver: resolver,
-		argResolver:  &argResolver{typeResolver: resolver},
+		argResolver:  newTestArgResolver(resolver),
 	}
 	err := phase.Apply(cfg, container)
 	if err == nil || !strings.Contains(err.Error(), "spread") {
@@ -255,7 +259,7 @@ func TestEmptyInterfaceResultRejected(t *testing.T) {
 
 			phase := &constructorResolverPhase{
 				typeResolver: resolver,
-				argResolver:  &argResolver{typeResolver: resolver},
+				argResolver:  newTestArgResolver(resolver),
 			}
 			err := phase.Apply(cfg, container)
 			if !tt.wantReject {

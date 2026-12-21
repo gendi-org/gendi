@@ -21,6 +21,11 @@ func NewResolver(moduleRoot, buildTags string) *Resolver {
 	}
 }
 
+// Sizes returns the target type sizes after the resolver loads a package.
+func (r *Resolver) Sizes() types.Sizes {
+	return r.cache.sizes
+}
+
 // LookupFunc looks up a function by package path and name.
 func (r *Resolver) LookupFunc(pkgPath, name string) (*types.Func, error) {
 	pkg, err := r.cache.Get(pkgPath)

@@ -108,10 +108,21 @@ Each item can use one of these forms.
 - `!spread:!go:pkg.Symbol` expands a slice from a Go variable such as `os.Args`
 - `!spread:!field:@service.Field` expands a slice from a service field
 - `!spread:!field:!go:pkg.Symbol.Field` expands a slice from a field of a Go variable
-- `!go:pkg.Symbol` Go package-level var/const (e.g. `!go:os.Stdout`)
+- `!go:pkg.Symbol` passes a Go variable or constant (e.g. `!go:os.Stdout`).
+  The parameter type must accept the value. For an interface parameter,
+  an untyped constant must fit its default Go type.
 - `!field:@service.Field` field access on service (e.g. `!field:@config.Host`)
 - `!field:!go:pkg.Symbol.Field` field access on Go symbol (e.g. `!field:!go:http.DefaultClient.Timeout`)
-- literal scalars (string/int/float/bool/null)
+- literal scalars (string/int/float/bool/null). Numeric literals and untyped
+  `!go:` constants follow Go assignment rules. An integer target accepts
+  `5.0`. A `float32` accepts `0.1`. The standard parameter caster rejects
+  both conversions for numeric parameter values. GenDI reads YAML floats
+  as `float64`. For an integer target, it emits the full integer value.
+  For `time.Duration`, use a duration string or an integer number of
+  nanoseconds as the YAML literal.
+
+Use the same `GOARCH` for generation and compilation. GenDI checks integer
+constants against the type sizes of the target architecture.
 
 YAML anchors, aliases, and merge keys (`<<`) work at all levels of a file.
 An explicit key overrides a merged key. Anchors do not cross imports.
@@ -175,6 +186,9 @@ code calls both through the `parameters.Resolver` facade struct:
 targets and non-convertible defaults fail at generation time; runtime
 provider values are checked at construction with parameter name, service ID,
 argument index, raw and target types in the error.
+
+For `int`, `uint`, and named types with these underlying types, GenDI
+checks defaults against the range of the target architecture.
 
 ## Tagged Collections
 
