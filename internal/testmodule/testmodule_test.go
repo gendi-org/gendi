@@ -26,7 +26,7 @@ func main() {}
 `,
 		},
 		{
-			// pipeline imports goccy/go-yaml, doublestar and x/tools. Without
+			// The generator uses external modules such as x/tools. Without
 			// the requirements and go.sum of gendi, the build fails with
 			// "missing go.sum entry".
 			name: "external dependencies",

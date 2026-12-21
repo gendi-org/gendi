@@ -55,6 +55,20 @@ func TestScopedDependencyPass(t *testing.T) {
 			wantLoc: map[string]int{"repo.scoped": 5},
 		},
 		{
+			name: "keeps the spread when it replaces a service reference",
+			services: map[string]Service{
+				"repo": tagged(map[string]any{"name": "db"}, loc(5), Argument{Kind: ArgServiceRef, Value: "dep", Spread: true}),
+			},
+			wantServices: map[string]Service{
+				"repo": {Constructor: Constructor{
+					Func: "app.New",
+					Args: []Argument{{Kind: ArgServiceRef, Value: "repo.scoped", Spread: true}},
+				}},
+				"repo.scoped": scoped("db"),
+			},
+			wantLoc: map[string]int{"repo.scoped": 5},
+		},
+		{
 			name: "gives each tagged service its own variant",
 			services: map[string]Service{
 				"a": tagged(map[string]any{"name": "first"}, loc(5), depArg),

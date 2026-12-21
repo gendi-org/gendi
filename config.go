@@ -191,7 +191,6 @@ const (
 	ArgInner
 	ArgParam
 	ArgTagged
-	ArgSpread
 	ArgGoRef
 	ArgFieldAccessService
 	ArgFieldAccessGo
@@ -201,6 +200,7 @@ const (
 type Argument struct {
 	Kind     ArgumentKind
 	Value    string
+	Spread   bool
 	Literal  Literal
 	Packages []string
 

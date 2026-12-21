@@ -6,13 +6,14 @@ description: "Collecting services by tag into a typed slice, map or sequence, ke
 
 Tags enable collecting multiple services that implement a common interface.
 
-Each tag is desugared into one service during analysis: a sequence of key and
-service, built by `stdlib.MakeSeq2`. A config that declares any tag therefore
-makes the generator load `github.com/gendi-org/gendi/stdlib` — the module must
-be resolvable from the module being generated into (installing GenDI as a tool
-dependency covers this). This holds even for a tag only a compiler pass
-consumes. The generator inlines the call into a function literal, so the
-generated file itself does not import `stdlib`. Each consumer converts the
+GenDI loads `github.com/gendi-org/gendi/stdlib` for both declared and
+implicit tags, even if only a compiler pass uses a tag. The target module
+must resolve this package. You can add GenDI as a tool dependency for this
+purpose.
+
+GenDI converts each tag into a service that uses `stdlib.MakeSeq2` to
+produce a sequence of keys and services. The generator inlines the call,
+so the generated file does not import `stdlib`. Each consumer converts the
 sequence to the [shape](#collection-shapes) of its parameter.
 
 ## Tag Definition
@@ -49,6 +50,9 @@ A tag does not have to be declared: referencing a name from a service's `tags`
 list or from a `!tagged:` argument creates it implicitly. Declaring a tag is
 what buys the optional behaviour — only a declared tag can set
 `element_type`, `sort_by`, `public`, or `autoconfigure`.
+
+`!spread:!tagged:name` can also create an implicit tag. If no service has
+that tag, the constructor receives zero variadic arguments.
 
 When `element_type` is omitted, it is inferred from the constructor arguments
 that consume the tag via `!tagged:name` — the `T` of any

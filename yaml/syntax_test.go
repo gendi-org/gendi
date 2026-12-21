@@ -9,15 +9,18 @@ import (
 
 func TestParseArgumentString(t *testing.T) {
 	tests := []struct {
-		in       string
-		wantKind di.ArgumentKind
-		wantVal  string
-		wantErr  string
+		in         string
+		wantKind   di.ArgumentKind
+		wantVal    string
+		wantSpread bool
+		wantErr    string
 	}{
 		{in: "@.inner", wantKind: di.ArgInner, wantVal: "@.inner"},
 		{in: "@svc", wantKind: di.ArgServiceRef, wantVal: "svc"},
 		{in: "%param%", wantKind: di.ArgParam, wantVal: "param"},
-		{in: "!spread:@svc", wantKind: di.ArgSpread, wantVal: "@svc"},
+		{in: "!spread:@svc", wantKind: di.ArgServiceRef, wantVal: "svc", wantSpread: true},
+		{in: "!spread:!tagged:tag", wantKind: di.ArgTagged, wantVal: "tag", wantSpread: true},
+		{in: "!spread:@.inner", wantKind: di.ArgInner, wantVal: "@.inner", wantSpread: true},
 		{in: "!tagged:tag", wantKind: di.ArgTagged, wantVal: "tag"},
 		{in: "!go:os.Stdout", wantKind: di.ArgGoRef, wantVal: "os.Stdout"},
 		{in: "!field:@cfg.Host", wantKind: di.ArgFieldAccessService, wantVal: "cfg.Host"},
@@ -30,28 +33,35 @@ func TestParseArgumentString(t *testing.T) {
 		{in: "!field:%p%.X", wantErr: "!field:"},
 		{in: "!field:@", wantErr: "!field:"},
 		{in: "!field:!go:", wantErr: "!field:"},
-		{in: "!spread:", wantErr: "!spread:"},
+		{in: "!spread:", wantErr: "missing value"},
+		{in: "!spread:!tagged:", wantErr: "missing value"},
 		{in: "!tagged:", wantErr: "!tagged:"},
 		{in: "!go:", wantErr: "!go:"},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.in, func(t *testing.T) {
-			kind, val, err := ParseArgumentString(tt.in)
+			arg, err := ParseArgumentString(tt.in)
 			if tt.wantErr != "" {
 				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
-					t.Fatalf("expected error containing %q, got kind=%d err=%v", tt.wantErr, kind, err)
+					t.Fatalf("expected error containing %q, got kind=%d err=%v", tt.wantErr, arg.Kind, err)
 				}
 				return
 			}
 			if err != nil {
 				t.Fatalf("unexpected error: %v", err)
 			}
-			if kind != tt.wantKind {
-				t.Errorf("kind = %d, want %d", kind, tt.wantKind)
+			if arg.Kind != tt.wantKind {
+				t.Errorf("kind = %d, want %d", arg.Kind, tt.wantKind)
 			}
-			if val != tt.wantVal {
-				t.Errorf("value = %q, want %q", val, tt.wantVal)
+			if arg.Value != tt.wantVal {
+				t.Errorf("value = %q, want %q", arg.Value, tt.wantVal)
+			}
+			if arg.Spread != tt.wantSpread {
+				t.Errorf("spread = %t, want %t", arg.Spread, tt.wantSpread)
+			}
+			if arg.Kind == di.ArgLiteral && arg.Literal.String() != tt.in {
+				t.Errorf("literal = %q, want %q", arg.Literal.String(), tt.in)
 			}
 		})
 	}

@@ -13,6 +13,17 @@ func TestCollectPackagePaths(t *testing.T) {
 		want     map[string]bool
 	}{
 		{
+			name: "service spread does not need stdlib",
+			services: map[string]di.Service{
+				"parts": {Constructor: di.Constructor{Func: "os.Environ"}},
+				"value": {Constructor: di.Constructor{
+					Func: "path.Join",
+					Args: []di.Argument{{Kind: di.ArgServiceRef, Value: "parts", Spread: true}},
+				}},
+			},
+			want: map[string]bool{"os": true, "path": true},
+		},
+		{
 			name: "type args from other packages",
 			services: map[string]di.Service{
 				"events": {

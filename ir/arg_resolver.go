@@ -9,7 +9,6 @@ import (
 	di "github.com/gendi-org/gendi"
 	"github.com/gendi-org/gendi/srcloc"
 	"github.com/gendi-org/gendi/typeres"
-	"github.com/gendi-org/gendi/yaml"
 )
 
 // argResolver resolves constructor arguments
@@ -17,9 +16,7 @@ type argResolver struct {
 	typeResolver TypeResolver
 }
 
-// resolve resolves a single constructor argument. resolveSvc forces
-// resolution of another service before its type is inspected.
-func (r *argResolver) resolve(container *Container, resolveSvc func(string) error, svcID string, idx int, arg di.Argument, paramType types.Type) (*Argument, error) {
+func (r *argResolver) resolveValue(container *Container, resolveSvc func(string) error, svcID string, idx int, arg di.Argument, paramType types.Type) (*Argument, error) {
 	switch arg.Kind {
 	case di.ArgServiceRef:
 		return r.resolveServiceRef(container, svcID, idx, arg, paramType)
@@ -29,8 +26,6 @@ func (r *argResolver) resolve(container *Container, resolveSvc func(string) erro
 		return r.resolveParam(container, svcID, idx, arg, paramType)
 	case di.ArgTagged:
 		return r.resolveTagged(container, svcID, idx, arg, paramType)
-	case di.ArgSpread:
-		return r.resolveSpread(container, resolveSvc, svcID, idx, arg, paramType)
 	case di.ArgFieldAccessService:
 		return r.resolveFieldAccessServiceArg(container, resolveSvc, svcID, idx, arg, paramType)
 	case di.ArgFieldAccessGo:
@@ -131,41 +126,24 @@ func (r *argResolver) resolveTagged(container *Container, svcID string, idx int,
 	return &Argument{Type: paramType, Kind: TaggedArg, Tag: tag, TagShape: shape}, nil
 }
 
-func (r *argResolver) resolveSpread(container *Container, resolveSvc func(string) error, svcID string, idx int, arg di.Argument, paramType types.Type) (*Argument, error) {
-	// Validate that parameter is variadic (represented as slice in go/types)
-	if _, ok := paramType.Underlying().(*types.Slice); !ok {
-		return nil, srcloc.Errorf(arg.SourceLoc, "service %q arg[%d]: !spread: can only be used with variadic parameters, got %s", svcID, idx, paramType)
+// resolve uses the slice type for a spread. resolveSvc resolves a referenced
+// service before the resolver checks its fields.
+func (r *argResolver) resolve(container *Container, resolveSvc func(string) error, svcID string, idx int, arg di.Argument, paramType types.Type) (*Argument, error) {
+	if arg.Spread {
+		if _, ok := paramType.Underlying().(*types.Slice); !ok {
+			return nil, srcloc.Errorf(arg.SourceLoc, "service %q arg[%d]: !spread: can only be used with variadic parameters, got %s", svcID, idx, paramType)
+		}
+		if arg.Kind == di.ArgLiteral {
+			return nil, srcloc.Errorf(arg.SourceLoc, "service %q arg[%d]: !spread: inner value %q must be a service reference or tagged collection",
+				svcID, idx, fmt.Sprint(arg.Literal.Value))
+		}
 	}
 
-	// Parse inner argument string
-	innerKind, innerValue, err := yaml.ParseArgumentString(arg.Value)
-	if err != nil {
-		return nil, srcloc.WrapError(arg.SourceLoc, fmt.Sprintf("service %q arg[%d]: !spread", svcID, idx), err)
+	value, err := r.resolveValue(container, resolveSvc, svcID, idx, arg, paramType)
+	if err != nil || !arg.Spread {
+		return value, err
 	}
-	switch innerKind {
-	case di.ArgSpread:
-		return nil, srcloc.Errorf(arg.SourceLoc, "service %q arg[%d]: !spread: nested spread is not allowed", svcID, idx)
-	case di.ArgLiteral:
-		return nil, srcloc.Errorf(arg.SourceLoc, "service %q arg[%d]: !spread: inner value %q must be a service reference or tagged collection", svcID, idx, arg.Value)
-	}
-	innerArg := di.Argument{
-		Kind:  innerKind,
-		Value: innerValue,
-	}
-
-	// Resolve inner argument with the slice type (not element type)
-	// The inner expression should evaluate to []T
-	innerResolved, err := r.resolve(container, resolveSvc, svcID, idx, innerArg, paramType)
-	if err != nil {
-		return nil, srcloc.WrapError(arg.SourceLoc, fmt.Sprintf("service %q arg[%d]: !spread", svcID, idx), err)
-	}
-
-	// Validate that inner resolved to a slice type
-	if _, ok := innerResolved.Type.Underlying().(*types.Slice); !ok {
-		return nil, srcloc.Errorf(arg.SourceLoc, "service %q arg[%d]: !spread: requires slice type, got %s", svcID, idx, innerResolved.Type)
-	}
-
-	return &Argument{Type: paramType, Kind: SpreadArg, Inner: innerResolved}, nil
+	return &Argument{Type: paramType, Kind: SpreadArg, Inner: value}, nil
 }
 
 func (r *argResolver) resolveFieldAccessServiceArg(container *Container, resolveSvc func(string) error, svcID string, idx int, arg di.Argument, paramType types.Type) (*Argument, error) {

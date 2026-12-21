@@ -181,6 +181,10 @@ func TestWorkflow(t *testing.T) {
 			expectedOutput: "B\nA\n[]string{\"a\", \"b\"}\n[]string{}\nB\nA\n",
 		},
 		{
+			name:           "spread_implicit_tag",
+			expectedOutput: "\"\"\n",
+		},
+		{
 			name:           "complex_tagged_injection",
 			expectedOutput: "Middleware chain (3):\n- auth\n- metrics\n- logging\nPublic getter:\n- auth: auth\n- middleware.metrics: metrics\n- middleware.logging: logging\n",
 		},

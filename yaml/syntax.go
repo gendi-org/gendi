@@ -1,40 +1,44 @@
 package yaml
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 
 	di "github.com/gendi-org/gendi"
 )
 
-// ParseArgumentString analyzes a string to determine if it represents a special argument kind
-// (like a service reference, parameter, or tagged collection) or if it is a literal string.
-// Strings that start with a reserved "!" sigil but do not form a valid argument are rejected
-// instead of silently becoming literals.
-func ParseArgumentString(s string) (di.ArgumentKind, string, error) {
+// ParseArgumentString parses a string argument before the loader resolves $this.
+func ParseArgumentString(s string) (di.Argument, error) {
+	value, spread := strings.CutPrefix(s, "!spread:")
+	arg := di.Argument{Spread: spread}
 	switch {
-	case s == "@.inner":
-		return di.ArgInner, s, nil
-	case len(s) > 1 && s[0] == '@':
-		return di.ArgServiceRef, s[1:], nil
-	case len(s) > 2 && s[0] == '%' && s[len(s)-1] == '%':
-		return di.ArgParam, s[1 : len(s)-1], nil
-	case len(s) > len("!spread:") && s[:len("!spread:")] == "!spread:":
-		return di.ArgSpread, s[len("!spread:"):], nil
-	case len(s) > len("!tagged:") && s[:len("!tagged:")] == "!tagged:":
-		return di.ArgTagged, s[len("!tagged:"):], nil
-	case len(s) > len("!go:") && s[:len("!go:")] == "!go:":
-		return di.ArgGoRef, s[len("!go:"):], nil
-	case len(s) > len("!field:@") && s[:len("!field:@")] == "!field:@":
-		return di.ArgFieldAccessService, s[len("!field:@"):], nil
-	case len(s) > len("!field:!go:") && s[:len("!field:!go:")] == "!field:!go:":
-		return di.ArgFieldAccessGo, s[len("!field:!go:"):], nil
-	case strings.HasPrefix(s, "!field:"):
-		return di.ArgLiteral, "", fmt.Errorf("invalid argument %q: !field: must be followed by @service.Field or !go:pkg.Symbol.Field", s)
-	case strings.HasPrefix(s, "!spread:"), strings.HasPrefix(s, "!tagged:"), strings.HasPrefix(s, "!go:"):
-		return di.ArgLiteral, "", fmt.Errorf("invalid argument %q: missing value after the %q prefix", s, s)
+	case spread && value == "":
+		return di.Argument{}, fmt.Errorf("invalid argument %q: missing value after the %q prefix", s, s)
+	case strings.HasPrefix(value, "!spread:"):
+		return di.Argument{}, errors.New("!spread: nested spread is not allowed")
+	case value == "@.inner":
+		arg.Kind, arg.Value = di.ArgInner, value
+	case len(value) > 1 && value[0] == '@':
+		arg.Kind, arg.Value = di.ArgServiceRef, value[1:]
+	case len(value) > 2 && value[0] == '%' && value[len(value)-1] == '%':
+		arg.Kind, arg.Value = di.ArgParam, value[1:len(value)-1]
+	case strings.HasPrefix(value, "!tagged:") && len(value) > len("!tagged:"):
+		arg.Kind, arg.Value = di.ArgTagged, value[len("!tagged:"):]
+	case strings.HasPrefix(value, "!go:") && len(value) > len("!go:"):
+		arg.Kind, arg.Value = di.ArgGoRef, value[len("!go:"):]
+	case strings.HasPrefix(value, "!field:@") && len(value) > len("!field:@"):
+		arg.Kind, arg.Value = di.ArgFieldAccessService, value[len("!field:@"):]
+	case strings.HasPrefix(value, "!field:!go:") && len(value) > len("!field:!go:"):
+		arg.Kind, arg.Value = di.ArgFieldAccessGo, value[len("!field:!go:"):]
+	case strings.HasPrefix(value, "!field:"):
+		return di.Argument{}, fmt.Errorf("invalid argument %q: !field: must be followed by @service.Field or !go:pkg.Symbol.Field", s)
+	case strings.HasPrefix(value, "!tagged:"), strings.HasPrefix(value, "!go:"):
+		return di.Argument{}, fmt.Errorf("invalid argument %q: missing value after the %q prefix", s, value)
+	default:
+		arg.Kind, arg.Literal = di.ArgLiteral, di.NewStringLiteral(value)
 	}
-	return di.ArgLiteral, "", nil
+	return arg, nil
 }
 
 // IsServiceAlias checks if a string indicates a service alias (starts with @).
