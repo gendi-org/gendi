@@ -39,7 +39,7 @@ func NewBuilder(resolver TypeResolver) *Builder {
 		&constructorResolverPhase{typeResolver: resolver, argResolver: newArgResolver(resolver, sizes)},
 		&serviceRefResolverPhase{},
 		&autoTagPhase{},
-		// Desugar tags into synthetic services (links services to tags, creates tag services, rewrites args)
+		// Each tag collection becomes a service before the dependency check.
 		&tagDesugarPhase{resolver: resolver},
 		// Build dependency graph for all services (requires desugared tags)
 		&dependencyBuilderPhase{},

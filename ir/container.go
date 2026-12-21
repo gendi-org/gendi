@@ -13,15 +13,25 @@ import (
 type Container struct {
 	Services   map[string]*Service
 	Parameters map[string]*Parameter
-	tags       map[string]*Tag
+	tags       map[string]*tagBuilder
 }
 
 func NewContainer() *Container {
 	return &Container{
 		Services:   make(map[string]*Service),
 		Parameters: make(map[string]*Parameter),
-		tags:       make(map[string]*Tag),
+		tags:       make(map[string]*tagBuilder),
 	}
+}
+
+// A declaration, a service entry, or a consumer can introduce a tag.
+func (c *Container) tagBuilderFor(name string) *tagBuilder {
+	b := c.tags[name]
+	if b == nil {
+		b = newTagBuilder(name)
+		c.tags[name] = b
+	}
+	return b
 }
 
 func (c *Container) ServiceIDsPostOrder() []string {
@@ -291,8 +301,7 @@ type Tag struct {
 	Public        bool
 	Autoconfigure bool
 	// Entries are the entries of this tag on services, one for each tag
-	// entry: a service that declares the tag twice has two entries. The
-	// desugar phase links them.
+	// entry. A service that declares the tag twice has two entries.
 	Entries []*ServiceTag
 }
 

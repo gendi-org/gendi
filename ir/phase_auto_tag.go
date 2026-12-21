@@ -1,8 +1,9 @@
 package ir
 
 import (
-	"fmt"
+	"cmp"
 	"go/types"
+	"slices"
 
 	di "github.com/gendi-org/gendi"
 	"github.com/gendi-org/gendi/xmaps"
@@ -10,62 +11,36 @@ import (
 
 type autoTagPhase struct{}
 
-// Apply auto-tags services that match tag element types.
-func (p *autoTagPhase) Apply(cfg *di.Config, container *Container) error {
-	if len(cfg.Tags) == 0 || len(container.Services) == 0 {
-		return nil
-	}
-
-	for _, tagName := range xmaps.OrderedKeys(cfg.Tags) {
-		tagCfg := cfg.Tags[tagName]
-		if !tagCfg.Autoconfigure {
+func (p *autoTagPhase) Apply(_ *di.Config, container *Container) error {
+	var ids []string
+	for _, name := range xmaps.OrderedKeys(container.tags) {
+		builder := container.tags[name]
+		tag := builder.tag
+		if !tag.Autoconfigure {
 			continue
 		}
-
-		tag := container.tags[tagName]
-		if tag == nil {
-			return fmt.Errorf("tag %q not found", tagName)
-		}
-		if tag.ElementType == nil {
-			return fmt.Errorf("tag %q autoconfigure requires element_type", tagName)
+		if ids == nil {
+			ids = xmaps.OrderedKeys(container.Services)
 		}
 
-		existing := make(map[string]bool)
-		for _, svc := range container.Services {
-			for _, st := range svc.Tags {
-				if st.Tag == tag {
-					existing[svc.ID] = true
-					break
-				}
+		existing := make(map[*Service]bool, len(tag.Entries))
+		for _, entry := range tag.Entries {
+			existing[entry.Service] = true
+		}
+		for _, id := range ids {
+			svc := container.Services[id]
+			if !svc.Autoconfigure || svc.IsAlias() || existing[svc] {
+				continue
+			}
+			if types.AssignableTo(svc.Type, tag.ElementType) {
+				builder.addEntry(&ServiceTag{Service: svc, Key: svc.TagKey})
 			}
 		}
 
-		for _, svcID := range xmaps.OrderedKeys(container.Services) {
-			svc := container.Services[svcID]
-			if svc == nil {
-				continue
-			}
-			if svc.IsAlias() {
-				continue
-			}
-			if !svc.Autoconfigure {
-				continue
-			}
-			if existing[svc.ID] {
-				continue
-			}
-			if svc.Type == nil || !types.AssignableTo(svc.Type, tag.ElementType) {
-				continue
-			}
-
-			svc.Tags = append(svc.Tags, &ServiceTag{
-				Tag:     tag,
-				Service: svc,
-				Key:     svc.TagKey,
-			})
-			existing[svc.ID] = true
-		}
+		// Keep explicit entries of the same service in declaration order.
+		slices.SortStableFunc(tag.Entries, func(a, b *ServiceTag) int {
+			return cmp.Compare(a.Service.ID, b.Service.ID)
+		})
 	}
-
 	return nil
 }

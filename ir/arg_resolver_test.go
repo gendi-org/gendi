@@ -332,7 +332,7 @@ func TestResolveTaggedShape(t *testing.T) {
 			if result.TagShape != tt.wantShape {
 				t.Errorf("shape = %d, want %d", result.TagShape, tt.wantShape)
 			}
-			got := container.tags["handler"].ElementType
+			got := result.Tag.ElementType
 			if !types.Identical(got, intType) {
 				t.Errorf("element type = %v, want int", got)
 			}

@@ -107,11 +107,15 @@ func TestServicePhaseCreatesTagsOnDemand(t *testing.T) {
 	}
 
 	// Check that tag was created
-	tag, ok := container.tags["undeclared.tag"]
+	builder, ok := container.tags["undeclared.tag"]
 	if !ok {
 		t.Fatal("expected tag 'undeclared.tag' to be created on demand")
 	}
 
+	tag := builder.tag
+	if len(tag.Entries) != 1 || tag.Entries[0] != container.Services["test.service"].Tags[0] {
+		t.Fatal("the service and tag must share the same entry")
+	}
 	if tag.Name != "undeclared.tag" {
 		t.Errorf("expected tag name 'undeclared.tag', got '%s'", tag.Name)
 	}

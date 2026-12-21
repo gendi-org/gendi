@@ -103,39 +103,30 @@ func (p *servicePhase) Apply(cfg *di.Config, container *Container) error {
 			TagKey:        cmp.Or(svc.DecoratedID, id),
 		}
 
-		// Build service tags (create tags on-demand if not declared)
 		for _, st := range svc.Tags {
-			tag, ok := container.tags[st.Name]
-			if !ok {
-				// Create tag on-demand - ElementType will be inferred later
-				tag = &Tag{
-					Name: st.Name,
-				}
-				container.tags[st.Name] = tag
-			}
+			builder := container.tagBuilderFor(st.Name)
 			key, err := p.tagKey(irSvc, st)
 			if err != nil {
 				return err
 			}
 			irTag := &ServiceTag{
-				Tag:        tag,
 				Service:    irSvc,
 				Attributes: st.Attributes,
 				Key:        key,
 				SourceLoc:  st.SourceLoc,
 			}
-			if v, ok := st.Attributes[tag.SortBy]; ok && tag.SortBy != "" {
+			if v, ok := st.Attributes[builder.tag.SortBy]; ok && builder.tag.SortBy != "" {
 				key, err := p.sortKey(v)
 				if err != nil {
 					return srcloc.WrapError(
 						st.SourceLoc,
-						fmt.Sprintf("service %q: tag %q: sort_by attribute %q", id, st.Name, tag.SortBy),
+						fmt.Sprintf("service %q: tag %q: sort_by attribute %q", id, st.Name, builder.tag.SortBy),
 						err,
 					)
 				}
 				irTag.SortKey = key
 			}
-			irSvc.Tags = append(irSvc.Tags, irTag)
+			builder.addEntry(irTag)
 		}
 
 		container.Services[id] = irSvc

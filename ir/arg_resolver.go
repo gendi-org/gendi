@@ -104,33 +104,13 @@ func (r *argResolver) resolveTagged(container *Container, svcID string, idx int,
 		return nil, srcloc.Errorf(arg.SourceLoc, "service %q arg[%d]: %v", svcID, idx, err)
 	}
 
-	tag, ok := container.tags[arg.Value]
-	if !ok {
-		// Create tag on-demand - infer ElementType from parameter
-		tag = &Tag{
-			Name: arg.Value,
-		}
-		container.tags[arg.Value] = tag
-	}
-
-	if tag.ElementType == nil {
-		// The parameter can name the type through a private alias of another
-		// package, and the generated code names the element type of the tag,
-		// so the alias is removed.
-		tag.ElementType = types.Unalias(elemType)
-	} else if !types.AssignableTo(tag.ElementType, elemType) {
-		// Validate consistency if ElementType was declared or inferred earlier
-		return nil, srcloc.Errorf(arg.SourceLoc, "service %q arg[%d]: tag %q element type mismatch: %s is not assignable to %s",
-			svcID, idx, arg.Value, tag.ElementType, elemType)
-	}
-	// A slice converts its elements in a loop; a map comes from maps.Collect
-	// and a sequence is passed as it is, so neither converts.
-	if shape.Keyed() && !types.Identical(tag.ElementType, elemType) {
-		return nil, srcloc.Errorf(arg.SourceLoc, "service %q arg[%d]: tag %q: element type %s must be identical to %s: a map or a sequence does not convert its elements",
-			svcID, idx, arg.Value, tag.ElementType, elemType)
-	}
-
-	return &Argument{Type: paramType, Kind: TaggedArg, Tag: tag, TagShape: shape}, nil
+	return container.tagBuilderFor(arg.Value).addConsumer(tagConsumer{
+		serviceID: svcID,
+		index:     idx,
+		loc:       arg.SourceLoc,
+		arg:       &Argument{Type: paramType, Kind: TaggedArg, TagShape: shape},
+		elem:      elemType,
+	})
 }
 
 // resolve uses the slice type for a spread. resolveSvc resolves a referenced
