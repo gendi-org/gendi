@@ -162,10 +162,3 @@ func serviceReceiverError(im *ImportManager, serviceID, receiverID string) strin
 		WithContext("receiver %q", receiverID).
 		Build()
 }
-
-// serviceArgErrorIndented returns an indented error snippet for use in nested blocks
-func serviceArgErrorIndented(im *ImportManager, serviceID string, argIndex int) string {
-	im.Require("fmt")
-	return fmt.Sprintf("\tif err != nil { return zero, fmt.Errorf(\"service %%q arg[%%d]: %%w\", %q, %d, err) }",
-		serviceID, argIndex)
-}

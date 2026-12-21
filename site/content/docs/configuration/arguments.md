@@ -86,6 +86,15 @@ services:
         - "@database"  # Injects database service
 ```
 
+GenDI passes a service directly if Go permits assignment to the parameter.
+For two distinct slice types, GenDI also checks the element types.
+
+- If the element types are identical, GenDI converts the slice without a copy.
+  The result shares the original array. A nil slice stays nil.
+- If the element types differ but Go permits assignment of each element,
+  GenDI copies the elements into a new slice.
+- If Go rejects the element assignment, GenDI rejects the reference.
+
 ### Parameter References
 
 Reference parameters using `%param_name%`:
@@ -175,7 +184,7 @@ Constructor arguments support multiple syntaxes:
 
 | Syntax | Type | Example |
 |--------|------|---------|
-| `@service.id` | Service reference | `@database` |
+| `@service.id` | [Service reference](#service-references) | `@database` |
 | `@.inner` | Inner service | `@.inner` (decorators only) |
 | `%param.name%` | Parameter | `%db_dsn%` |
 | `!tagged:tag` | Tagged collection: `[]T`, `map[string]T` or `iter.Seq2[string, T]` | `!tagged:handler` |
@@ -199,7 +208,7 @@ Constructor arguments support multiple syntaxes:
 
 GenDI validates argument types at generation time:
 
-- Service references must match parameter types
+- Service references must permit direct assignment or [slice conversion](#service-references)
 - Parameters are converted to target types
 - Tagged collections must match the element type of the slice, map or
   sequence

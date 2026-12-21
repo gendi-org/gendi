@@ -34,67 +34,34 @@ func (b *serviceRefBuilder) build(ctx *argBuildContext) (string, []string, error
 		return "", nil, fmt.Errorf("unknown service %q", ctx.argument.Service.ID)
 	}
 
-	// Check if slice type conversion is needed
-	// This happens when a desugared tag service returns []T but the parameter expects []R
-	// where T is assignable to R (e.g., *A to interface{})
-	if needsSliceConversion(dep.typeName, ctx.paramType) {
-		return b.buildWithSliceConversion(ctx, dep)
-	}
-
 	call := fmt.Sprintf("c.%s()", dep.privateGetterName)
 	depVar := ctx.rnd.identGenerator.Var(fmt.Sprintf("arg%d", ctx.argIndex), dep.id)
+	var stmts []string
 	if ctx.returnsErr {
-		stmts := []string{
+		stmts = append(stmts,
 			fmt.Sprintf("%s, err := %s", depVar, call),
 			serviceArgError(ctx.rnd.importManager, ctx.service.id, ctx.argIndex),
-		}
+		)
+	} else {
+		stmts = append(stmts, fmt.Sprintf("%s, _ := %s", depVar, call))
+	}
+
+	conversion := ctx.argument.Conversion
+	if conversion == nil {
 		return depVar, stmts, nil
 	}
-	stmts := []string{fmt.Sprintf("%s, _ := %s", depVar, call)}
-	return depVar, stmts, nil
-}
-
-// needsSliceConversion checks if slice element type conversion is needed
-func needsSliceConversion(svcType, paramType types.Type) bool {
-	svcSlice, svcOk := svcType.Underlying().(*types.Slice)
-	paramSlice, paramOk := paramType.Underlying().(*types.Slice)
-	if !svcOk || !paramOk {
-		return false
-	}
-	// Different element types but svc element assignable to param element
-	svcElem := svcSlice.Elem()
-	paramElem := paramSlice.Elem()
-	return !types.Identical(svcElem, paramElem) && types.AssignableTo(svcElem, paramElem)
-}
-
-// buildWithSliceConversion generates code for slice type conversion
-func (b *serviceRefBuilder) buildWithSliceConversion(ctx *argBuildContext, dep *serviceDef) (string, []string, error) {
-	paramSlice := ctx.paramType.Underlying().(*types.Slice)
-	paramElemType := ctx.rnd.importManager.typeString(paramSlice.Elem())
-	destType := "[]" + paramElemType
-
-	varSuffix := dep.id
-	srcVar := ctx.rnd.identGenerator.Var("tagged", varSuffix)
-	destVar := ctx.rnd.identGenerator.Var(fmt.Sprintf("arg%d_tagged", ctx.argIndex), varSuffix)
-	call := fmt.Sprintf("c.%s()", dep.privateGetterName)
-
-	var stmts []string
-	stmts = append(stmts, fmt.Sprintf("var %s %s", destVar, destType))
-	stmts = append(stmts, "{")
-
-	if ctx.returnsErr {
-		stmts = append(stmts, fmt.Sprintf("\t%s, err := %s", srcVar, call))
-		stmts = append(stmts, serviceArgErrorIndented(ctx.rnd.importManager, ctx.service.id, ctx.argIndex))
-	} else {
-		stmts = append(stmts, fmt.Sprintf("\t%s, _ := %s", srcVar, call))
+	target := ctx.rnd.importManager.typeString(conversion.Target)
+	if !conversion.CopyElements {
+		return fmt.Sprintf("%s(%s)", target, depVar), stmts, nil
 	}
 
-	stmts = append(stmts, fmt.Sprintf("\t%s = make(%s, len(%s))", destVar, destType, srcVar))
-	stmts = append(stmts, fmt.Sprintf("\tfor idx, item := range %s {", srcVar))
-	stmts = append(stmts, fmt.Sprintf("\t\t%s[idx] = item", destVar))
-	stmts = append(stmts, "\t}")
-	stmts = append(stmts, "}")
-
+	destVar := ctx.rnd.identGenerator.Var(fmt.Sprintf("arg%d_slice", ctx.argIndex), dep.id)
+	stmts = append(stmts,
+		fmt.Sprintf("%s := make(%s, len(%s))", destVar, target, depVar),
+		fmt.Sprintf("for idx, item := range %s {", depVar),
+		fmt.Sprintf("\t%s[idx] = item", destVar),
+		"}",
+	)
 	return destVar, stmts, nil
 }
 

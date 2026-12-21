@@ -144,6 +144,22 @@ A config that a compiler pass or Go code builds has no `tags` key. For such a
 config, the generator reports the same rule later, with the message
 `alias cannot define tags; tag the target service instead`.
 
+## service "x" arg[0]: service "y" type A is not assignable to B
+
+```
+generate: phase *ir.serviceRefResolverPhase apply: /path/to/myapp/configs/services.yaml:8:14: service "result" arg[0]: service "value" type []string is not assignable to string
+ 4 |   result:
+ 5 |     public: true
+ 6 |     constructor:
+ 7 |       func: strings.TrimSpace
+ 8 |       args: ["@value"]
+                  ^
+```
+
+The constructor expects a single string. The service returns a slice of
+strings. Reference a service that returns a string. For two slice types,
+check the [element types](configuration/arguments.md#service-references).
+
 ## service "x" with tag "t": type A is not assignable to B
 
 ```

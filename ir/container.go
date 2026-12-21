@@ -218,14 +218,15 @@ type Argument struct {
 	Type types.Type // Expected parameter type
 
 	// Value based on kind
-	Service     *Service     // For ServiceRef; for Tagged, the sequence of the tag after desugar
-	Parameter   *Parameter   // For ParamRef
-	Tag         *Tag         // For Tagged
-	TagShape    TagShape     // For Tagged: the shape that the parameter type selects
-	Literal     LiteralValue // For Literal
-	Inner       *Argument    // For Spread (wraps another argument)
-	GoRef       *GoRef       // For GoRef
-	FieldAccess *FieldAccess // For FieldAccess
+	Service     *Service         // For ServiceRef; for Tagged, the sequence of the tag after desugar
+	Conversion  *SliceConversion // For ServiceRef. Nil permits direct assignment.
+	Parameter   *Parameter       // For ParamRef
+	Tag         *Tag             // For Tagged
+	TagShape    TagShape         // For Tagged: the shape that the parameter type selects
+	Literal     LiteralValue     // For Literal
+	Inner       *Argument        // For Spread (wraps another argument)
+	GoRef       *GoRef           // For GoRef
+	FieldAccess *FieldAccess     // For FieldAccess
 }
 
 // GoRef holds a reference to a package-level variable or constant.

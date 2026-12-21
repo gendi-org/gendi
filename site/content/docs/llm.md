@@ -94,7 +94,10 @@ For zero arguments, omit `args` or use `args: []`.
 
 Each item can use one of these forms.
 
-- `@service.id` service reference
+- `@service.id` service reference. GenDI passes assignable values directly.
+  For distinct slice types with identical element types, GenDI preserves the
+  original array and nil slices. For different but assignable element types,
+  GenDI copies the elements into a new slice.
 - `@.inner` inner service (decorators only)
 - `%param.name%` parameter
 - `!tagged:tag.name` tagged injection; the parameter type selects the shape:

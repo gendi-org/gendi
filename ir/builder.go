@@ -34,6 +34,7 @@ func NewBuilder(resolver TypeResolver) *Builder {
 
 		// Phase 2: Resolve constructors
 		&constructorResolverPhase{typeResolver: resolver, argResolver: &argResolver{typeResolver: resolver}},
+		&serviceRefResolverPhase{},
 		&autoTagPhase{},
 		// Desugar tags into synthetic services (links services to tags, creates tag services, rewrites args)
 		&tagDesugarPhase{resolver: resolver},

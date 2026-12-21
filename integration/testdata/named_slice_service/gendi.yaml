@@ -1,0 +1,19 @@
+services:
+  source:
+    constructor:
+      func: "test/lists.NewFirst"
+
+  empty:
+    constructor:
+      func: "test/lists.NewEmpty"
+
+  plain:
+    constructor:
+      func: "strings.Fields"
+      args: ["plain"]
+
+  result:
+    public: true
+    constructor:
+      func: "test/lists.NewResult"
+      args: ["@source", "@source", "@source", "@source", "@plain", "@empty", "@source"]
