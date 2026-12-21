@@ -15,6 +15,10 @@ type funcResolver struct {
 	funcs map[string]*types.Func // "pkg.Name" → func
 }
 
+func (r *funcResolver) Sizes() types.Sizes {
+	return types.SizesFor("gc", "amd64")
+}
+
 func (r *funcResolver) LookupType(typeStr string) (types.Type, error) {
 	return nil, fmt.Errorf("not supported")
 }

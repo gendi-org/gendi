@@ -199,6 +199,10 @@ func TestTagPhaseAutoconfigureValidation(t *testing.T) {
 // mockResolver is a simple resolver for testing
 type mockResolver struct{}
 
+func (m *mockResolver) Sizes() types.Sizes {
+	return types.SizesFor("gc", "amd64")
+}
+
 func (m *mockResolver) LookupType(typeStr string) (types.Type, error) {
 	// Return a basic type for testing
 	return types.Typ[types.String], nil
@@ -221,6 +225,10 @@ func (m *mockResolver) LookupVar(pkgPath, name string) (types.Object, error) {
 }
 
 type autoconfigureTagResolver struct{}
+
+func (a *autoconfigureTagResolver) Sizes() types.Sizes {
+	return types.SizesFor("gc", "amd64")
+}
 
 func (a *autoconfigureTagResolver) LookupType(typeStr string) (types.Type, error) {
 	if typeStr == "iface" {

@@ -3,7 +3,6 @@ package ir
 import (
 	"errors"
 	"fmt"
-	"go/build"
 	"go/types"
 
 	di "github.com/gendi-org/gendi"
@@ -11,6 +10,8 @@ import (
 
 // TypeResolver resolves type strings to Go types.
 type TypeResolver interface {
+	// Sizes returns the type sizes for the target architecture.
+	Sizes() types.Sizes
 	LookupType(typeStr string) (types.Type, error)
 	LookupFunc(pkgPath, name string) (*types.Func, error)
 	LookupMethod(recv types.Type, name string) (*types.Func, error)
@@ -27,12 +28,7 @@ type Builder struct {
 
 // NewBuilder creates a new IR builder.
 func NewBuilder(resolver TypeResolver) *Builder {
-	// Keep custom resolvers that predate target size support compatible.
-	sizes := types.SizesFor(build.Default.Compiler, build.Default.GOARCH)
-	if provider, ok := resolver.(interface{ Sizes() types.Sizes }); ok {
-		sizes = provider.Sizes()
-	}
-
+	sizes := resolver.Sizes()
 	phases := []Phase{
 		// Phase 1: Build foundational structures
 		&parameterPhase{},

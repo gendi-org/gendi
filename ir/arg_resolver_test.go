@@ -18,6 +18,9 @@ type testResolver struct {
 	vars map[string]types.Object // "pkg.Name" → Object
 }
 
+func (r *testResolver) Sizes() types.Sizes {
+	return types.SizesFor("gc", "amd64")
+}
 func (r *testResolver) LookupType(typeStr string) (types.Type, error) {
 	return types.Typ[types.String], nil
 }
@@ -39,7 +42,7 @@ func (r *testResolver) LookupVar(pkgPath, name string) (types.Object, error) {
 }
 
 func newTestArgResolver(resolver TypeResolver) *argResolver {
-	return newArgResolver(resolver, types.SizesFor("gc", "amd64"))
+	return newArgResolver(resolver, resolver.Sizes())
 }
 
 // noResolve is a resolveSvc callback for tests whose services already carry
