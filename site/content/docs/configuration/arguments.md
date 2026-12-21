@@ -226,6 +226,11 @@ GenDI validates argument types at generation time:
   sequence
 - Literals are type-checked against parameters
 
+GenDI reads a YAML float as a `float64`. For an integer target, GenDI
+preserves the full integer value of that `float64` in the generated code.
+Use a Go constant if the original value needs more precision than a
+`float64` can provide.
+
 ### Variadic Arguments
 
 Variadic constructors accept multiple arguments:

@@ -2,13 +2,15 @@ package generator
 
 import (
 	"fmt"
+	"go/types"
 	"strconv"
 	"strings"
 
+	"github.com/gendi-org/gendi/internal/goliteral"
 	"github.com/gendi-org/gendi/ir"
 )
 
-func literalValueExpr(lit ir.LiteralValue) (string, error) {
+func literalValueExpr(lit ir.LiteralValue, target types.Type) (string, error) {
 	switch lit.Type {
 	case ir.StringLiteral:
 		v, ok := lit.Value.(string)
@@ -27,11 +29,7 @@ func literalValueExpr(lit ir.LiteralValue) (string, error) {
 		if !ok {
 			return "", fmt.Errorf("float literal must be float64")
 		}
-		s := strconv.FormatFloat(v, 'g', -1, 64)
-		if !strings.ContainsAny(s, ".e") {
-			s += ".0"
-		}
-		return s, nil
+		return goliteral.Float(v, target), nil
 	case ir.BoolLiteral:
 		v, ok := lit.Value.(bool)
 		if !ok {

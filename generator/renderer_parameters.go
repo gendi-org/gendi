@@ -3,10 +3,11 @@ package generator
 import (
 	"bytes"
 	"fmt"
+	"go/types"
 	"strconv"
-	"strings"
 
 	di "github.com/gendi-org/gendi"
+	"github.com/gendi-org/gendi/internal/goliteral"
 	"github.com/gendi-org/gendi/xmaps"
 )
 
@@ -29,11 +30,7 @@ func (r *ParametersRenderer) literalExpr(lit di.Literal) (string, error) {
 		// representation.
 		return fmt.Sprintf("int64(%d)", lit.Int()), nil
 	case di.LiteralFloat:
-		s := strconv.FormatFloat(lit.Float(), 'g', -1, 64)
-		if !strings.ContainsAny(s, ".e") {
-			s += ".0"
-		}
-		return s, nil
+		return goliteral.Float(lit.Float(), types.Typ[types.Float64]), nil
 	case di.LiteralBool:
 		return fmt.Sprintf("%t", lit.Bool()), nil
 	default:

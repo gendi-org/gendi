@@ -111,7 +111,8 @@ Each item can use one of these forms.
 - `!go:pkg.Symbol` Go package-level var/const (e.g. `!go:os.Stdout`)
 - `!field:@service.Field` field access on service (e.g. `!field:@config.Host`)
 - `!field:!go:pkg.Symbol.Field` field access on Go symbol (e.g. `!field:!go:http.DefaultClient.Timeout`)
-- literal scalars (string/int/float/bool/null)
+- literal scalars (string/int/float/bool/null). GenDI reads YAML floats
+  as `float64`. For an integer target, it emits the full integer value.
 
 YAML anchors, aliases, and merge keys (`<<`) work at all levels of a file.
 An explicit key overrides a merged key. Anchors do not cross imports.
