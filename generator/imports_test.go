@@ -47,6 +47,55 @@ func TestContainerImportNames(t *testing.T) {
 	}
 }
 
+func TestOutputPackageNames(t *testing.T) {
+	for _, tt := range []struct {
+		name     string
+		reserved []string
+		want     []string
+	}{
+		{
+			name:     "imports",
+			reserved: []string{"sync", "sync2", "parameters", "fmt"},
+			want:     []string{`sync3 "sync"`, "sync3.Mutex", "parameters2.NewProviderMap", "parameters2.NewResolver", "fmt2.Errorf"},
+		},
+		{
+			name:     "method identifiers",
+			reserved: []string{"c", "c2", "zero", "err"},
+			want:     []string{"func (c3 *Container)", "c3.getResult()", "if err2 != nil", "return zero2,"},
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg := di.NewConfig()
+			cfg.Parameters["name"] = di.Parameter{Value: di.NewStringLiteral("test")}
+			opts := Options{Package: "di", Container: "Container", OutputPkgPath: "example.com/di", OutputNames: tt.reserved}
+			result := &serviceDef{
+				id:       "result",
+				typeName: types.Typ[types.Int],
+				public:   true,
+				shared:   true,
+				constructor: constructorDef{
+					kind:         "func",
+					funcObj:      types.NewFunc(0, nil, "NewResult", nil),
+					returnsError: true,
+				},
+			}
+			ctx := &GenContext{
+				orderedServiceIDs: []string{"result"},
+				services:          map[string]*serviceDef{"result": result},
+			}
+			got, err := NewGenerator(NewIdentGenerator()).Generate(opts, cfg, ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, want := range tt.want {
+				if !bytes.Contains(got, []byte(want)) {
+					t.Errorf("missing %q in generated code:\n%s", want, got)
+				}
+			}
+		})
+	}
+}
+
 func TestRenderImportsReservedPathIsNotDuplicated(t *testing.T) {
 	m := NewImportManager("example.com/output")
 	m.ReserveImport("sync", "sync")

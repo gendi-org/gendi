@@ -1,6 +1,8 @@
 package pipeline
 
 import (
+	"fmt"
+
 	di "github.com/gendi-org/gendi"
 	"github.com/gendi-org/gendi/generator"
 )
@@ -19,6 +21,11 @@ func Emit(cfg *di.Config, opts Options) ([]byte, error) {
 		return nil, err
 	}
 
+	names, err := outputPackage{file: opts.Out, name: opts.Package}.declaredNames()
+	if err != nil {
+		return nil, fmt.Errorf("read output package declarations: %w", err)
+	}
+
 	identGenerator := generator.NewIdentGenerator()
 
 	return generator.NewGenerator(identGenerator).
@@ -28,6 +35,7 @@ func Emit(cfg *di.Config, opts Options) ([]byte, error) {
 				Container:     opts.Container,
 				BuildTags:     opts.BuildConstraint(),
 				OutputPkgPath: opts.OutputPkgPath,
+				OutputNames:   names,
 			},
 			compiled.Config, genCtx,
 		)

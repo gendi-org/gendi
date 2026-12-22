@@ -11,6 +11,7 @@ type ImportManager struct {
 	aliases       map[string]string
 	reserved      map[string]string
 	used          map[string]bool
+	locals        map[string]string
 	required      map[string]bool
 	outputPkgPath string
 }
@@ -20,6 +21,7 @@ func NewImportManager(outputPkgPath string, reservedAliases ...string) *ImportMa
 		aliases:       map[string]string{},
 		reserved:      map[string]string{},
 		used:          map[string]bool{},
+		locals:        map[string]string{},
 		required:      map[string]bool{},
 		outputPkgPath: outputPkgPath,
 	}
@@ -27,8 +29,7 @@ func NewImportManager(outputPkgPath string, reservedAliases ...string) *ImportMa
 	return m
 }
 
-// Require marks a package as needed by emitted code so it is rendered in the
-// import block without an alias.
+// Require marks an import for use in the generated file.
 func (m *ImportManager) Require(path string) {
 	m.required[path] = true
 }
@@ -43,14 +44,6 @@ func (m *ImportManager) ReserveAliases(aliases ...string) {
 	}
 }
 
-// ReserveImport pins the alias for a package path and marks it as used, so
-// hardcoded references in emitted code (e.g. sync.Mutex, fmt.Errorf) and
-// qualified references resolved through the type system share one import.
-func (m *ImportManager) ReserveImport(path, alias string) {
-	m.reserved[path] = alias
-	m.used[alias] = true
-}
-
 // Imports and generated variables share a set of names. Either one can
 // occur first when the renderer visits a constructor.
 func (m *ImportManager) reserveName(base string) string {
@@ -62,15 +55,30 @@ func (m *ImportManager) reserveName(base string) string {
 	return name
 }
 
+// ReserveImport selects a name for a package before other imports can
+// claim it. Only a reference to the package adds it to the import block.
+func (m *ImportManager) ReserveImport(path, name string) {
+	if _, ok := m.aliases[path]; !ok {
+		m.aliases[path] = m.reserveName(name)
+	}
+	m.reserved[path] = name
+}
+
+func (m *ImportManager) localName(base string) string {
+	if name, ok := m.locals[base]; ok {
+		return name
+	}
+	name := m.reserveName(base)
+	m.locals[base] = name
+	return name
+}
+
 func (m *ImportManager) qualifier(pkg *types.Package) string {
 	if pkg.Path() == m.outputPkgPath {
 		return ""
 	}
+	m.Require(pkg.Path())
 	if alias, ok := m.aliases[pkg.Path()]; ok {
-		return alias
-	}
-	if alias, ok := m.reserved[pkg.Path()]; ok {
-		m.aliases[pkg.Path()] = alias
 		return alias
 	}
 	base := pkg.Name()
@@ -123,19 +131,13 @@ func (m *ImportManager) funcNameWithTypeArgs(fn *types.Func, typeArgs []types.Ty
 
 func (m *ImportManager) renderImports() string {
 	var imports []string
-	for path, alias := range m.aliases {
-		// Reserved imports bind to their package's own name, so the alias
-		// is redundant in source.
+	for path := range m.required {
+		alias := m.aliases[path]
 		if alias == "" || m.reserved[path] == alias {
 			imports = append(imports, fmt.Sprintf("\t\"%s\"\n", path))
 			continue
 		}
 		imports = append(imports, fmt.Sprintf("\t%s \"%s\"\n", alias, path))
-	}
-	for path := range m.required {
-		if _, aliased := m.aliases[path]; !aliased {
-			imports = append(imports, fmt.Sprintf("\t\"%s\"\n", path))
-		}
 	}
 	sort.Strings(imports)
 	if len(imports) == 0 {

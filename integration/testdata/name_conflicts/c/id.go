@@ -1,3 +1,3 @@
 package c
 
-type ID = int
+type ID int
