@@ -26,10 +26,13 @@ func TestTagBuilderInferElementType(t *testing.T) {
 	writer := port("Writer", "Write")
 	both := port("ReadWriter", "Read", "Write")
 	otherReader := port("OtherReader", "Read")
+	firstAlias := types.NewAlias(types.NewTypeName(token.NoPos, pkg, "First", nil), reader)
+	secondAlias := types.NewAlias(types.NewTypeName(token.NoPos, pkg, "Second", nil), reader)
+	hidden := named("hidden", types.NewInterfaceType(nil, nil).Complete())
+	publicAlias := types.NewAlias(types.NewTypeName(token.NoPos, pkg, "Public", nil), hidden)
 	empty := types.NewInterfaceType(nil, nil).Complete()
 	number := types.Typ[types.Int]
 	slice := types.NewSlice(number)
-	readerLiteral := reader.Underlying()
 	text := types.NewAlias(types.NewTypeName(token.NoPos, pkg, "text", nil), types.Typ[types.String])
 	texts := types.NewSlice(types.Typ[types.String])
 	list := named("List", slice)
@@ -47,11 +50,12 @@ func TestTagBuilderInferElementType(t *testing.T) {
 		{name: "no consumer supplies a common type", elements: []types.Type{reader, writer}, service: both},
 		{name: "equal method sets", elements: []types.Type{reader, otherReader}, want: otherReader},
 		{name: "equal method sets in reverse order", elements: []types.Type{otherReader, reader}, want: otherReader},
-		{name: "interface with a name", elements: []types.Type{readerLiteral, reader}, want: reader},
-		{name: "interface with a name in reverse order", elements: []types.Type{reader, readerLiteral}, want: reader},
-		{name: "interface with a name for services of the literal type", elements: []types.Type{readerLiteral, reader}, service: readerLiteral, want: reader},
 		{name: "nested private alias", elements: []types.Type{types.NewSlice(text), texts}, want: texts},
 		{name: "nested private alias in reverse order", elements: []types.Type{texts, types.NewSlice(text)}, want: texts},
+		{name: "public aliases", elements: []types.Type{secondAlias, firstAlias}, want: firstAlias},
+		{name: "public aliases in reverse order", elements: []types.Type{firstAlias, secondAlias}, want: firstAlias},
+		{name: "public alias of a private type", elements: []types.Type{hidden, publicAlias}, want: publicAlias},
+		{name: "public alias of a private type in reverse order", elements: []types.Type{publicAlias, hidden}, want: publicAlias},
 		{name: "services have the unnamed slice", elements: []types.Type{slice, list, empty}, service: slice, want: slice},
 		{name: "services have the unnamed slice in reverse order", elements: []types.Type{empty, list, slice}, service: slice, want: slice},
 		{name: "services have the defined slice", elements: []types.Type{list, slice, empty}, service: list, want: list},
@@ -74,10 +78,7 @@ func TestTagBuilderInferElementType(t *testing.T) {
 			if tt.service != nil {
 				builder.addEntry(&ServiceTag{Service: &Service{ID: "item", Type: tt.service}})
 			}
-			err := builder.resolveElementType(func(t types.Type) bool {
-				_, literal := t.(*types.Interface)
-				return !literal
-			})
+			err := builder.resolveElementType(builder.candidates("example.com/di"))
 			if tt.want == nil {
 				src, ok := errors.AsType[*srcloc.Error](err)
 				if !ok || src.Loc != loc || !strings.Contains(src.Message, "cannot infer element_type") {

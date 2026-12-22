@@ -32,7 +32,7 @@ func Build(cfg *di.Config, opts Options) (*Output, error) {
 		return nil, newPackageRefs(cfg).locate(err)
 	}
 
-	irBuilder := ir.NewBuilder(typeResolver)
+	irBuilder := ir.NewBuilder(typeResolver, typeres.OutputPackage(opts.OutputPkgPath))
 	irContainer, err := irBuilder.Build(cfg)
 	if err != nil {
 		return nil, err

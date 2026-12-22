@@ -327,7 +327,8 @@ func TestResolveTaggedShape(t *testing.T) {
 			if result.TagShape != tt.wantShape {
 				t.Errorf("shape = %d, want %d", result.TagShape, tt.wantShape)
 			}
-			if err := container.tags["handler"].resolveElementType(func(types.Type) bool { return true }); err != nil {
+			builder := container.tags["handler"]
+			if err := builder.resolveElementType(builder.candidates("example.com/di")); err != nil {
 				t.Fatal(err)
 			}
 			got := result.Tag.ElementType

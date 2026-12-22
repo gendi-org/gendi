@@ -8,6 +8,7 @@ import (
 
 	di "github.com/gendi-org/gendi"
 	"github.com/gendi-org/gendi/srcloc"
+	"github.com/gendi-org/gendi/typeres"
 )
 
 func TestServiceRefResolverPhase(t *testing.T) {
@@ -18,6 +19,8 @@ func TestServiceRefResolverPhase(t *testing.T) {
 	private := types.NewNamed(types.NewTypeName(token.NoPos, nil, "private", nil), plain, nil)
 	boxed := types.NewSlice(types.Universe.Lookup("any").Type())
 	ints := types.NewSlice(types.Typ[types.Int])
+	output := types.NewPackage("example.com/di", "di")
+	local := types.NewNamed(types.NewTypeName(token.NoPos, output, "c", nil), boxed, nil)
 
 	for _, tt := range []struct {
 		name         string
@@ -34,6 +37,7 @@ func TestServiceRefResolverPhase(t *testing.T) {
 		{name: "distinct types", from: first, to: second, target: second},
 		{name: "alias of a distinct type", from: alias, to: second, target: second},
 		{name: "private target", from: first, to: private, target: plain},
+		{name: "local target with receiver name", from: ints, to: local, target: boxed, copyElements: true},
 		{name: "interface elements", from: first, to: boxed, target: boxed, copyElements: true},
 		{name: "spread", from: first, to: boxed, spread: true, target: boxed, copyElements: true},
 		{name: "incompatible elements", from: first, to: ints, wantErr: true},
@@ -53,7 +57,7 @@ func TestServiceRefResolverPhase(t *testing.T) {
 			}
 			container.Services["result"] = &Service{ID: "result", Constructor: &Constructor{Args: []*Argument{arg}}}
 
-			err := (&serviceRefResolverPhase{}).Apply(cfg, container)
+			err := (&serviceRefResolverPhase{outputPkg: typeres.OutputPackage(output.Path())}).Apply(cfg, container)
 			if tt.wantErr {
 				if e, ok := errors.AsType[*srcloc.Error](err); !ok || e.Loc != loc {
 					t.Fatalf("expected an error at %v, got %v", loc, err)

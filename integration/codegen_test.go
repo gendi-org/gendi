@@ -1,6 +1,7 @@
 package integration
 
 import (
+	"fmt"
 	"maps"
 	"strings"
 	"testing"
@@ -1993,15 +1994,131 @@ func TestTaggedElementTypeInference(t *testing.T) {
 	}
 }
 
-func TestUnsupportedTagElementType(t *testing.T) {
-	cfg := &di.Config{Services: map[string]di.Service{
-		"group": {
-			Constructor: di.Constructor{
-				Func: "github.com/gendi-org/gendi/generator/testdata/app.NewCallbackSlice",
-				Args: []di.Argument{{Kind: di.ArgTagged, Value: "callback", SourceLoc: srcloc.NewLocation("gendi.yaml", 6, 14)}},
-			},
-			Public: true,
+func TestTaggedServiceReturnType(t *testing.T) {
+	const app = "github.com/gendi-org/gendi/generator/testdata/app"
+	for _, tt := range []struct {
+		name, elem                               string
+		public                                   bool
+		wantContains, wantNotContains, wantError []string
+	}{
+		{
+			name: "identical alias", elem: app + ".Record", public: true,
+			wantContains: []string{"getRecord() (app.Record, error)"},
 		},
-	}}
-	assertCodegen(t, cfg, nil, nil, []string{`gendi.yaml:6:14: tag "callback": instantiate MakeSeq2[func()]`})
+		{
+			name: "wider interface", elem: "any", public: true,
+			wantError: []string{`gendi.yaml:5:3: service "record": the output package cannot name return type struct{id int}`},
+		},
+		{
+			name: "unused service", elem: "any",
+			wantNotContains: []string{"NewPrivateRecord"},
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg := &di.Config{
+				Tags: map[string]di.Tag{
+					"part": {ElementType: tt.elem, Public: tt.public},
+				},
+				Services: map[string]di.Service{
+					"record": {
+						Constructor: di.Constructor{Func: app + ".NewPrivateRecord"},
+						Tags:        []di.ServiceTag{{Name: "marker"}, {Name: "part"}},
+						SourceLoc:   srcloc.NewLocation("gendi.yaml", 5, 3),
+					},
+					"other": {Constructor: di.Constructor{Func: app + ".NewA"}, Public: true},
+				},
+			}
+			assertCodegen(t, cfg, tt.wantContains, tt.wantNotContains, tt.wantError)
+		})
+	}
+}
+
+func TestInaccessibleArgumentType(t *testing.T) {
+	const app = "github.com/gendi-org/gendi/generator/testdata/app"
+	tagged := di.Argument{Kind: di.ArgTagged, Value: "part"}
+	declared := map[string]di.Tag{"part": {ElementType: "*" + app + ".HandlerA"}}
+	for _, tt := range []struct {
+		name, constructor, wantError string
+		tags                         map[string]di.Tag
+		arg                          di.Argument
+	}{
+		{
+			name: "private field", constructor: "NewPrivateRecords", arg: tagged,
+			wantError: `tag "part": the output package cannot name element type struct{id int}`,
+		},
+		{
+			name: "private method", constructor: "NewPrivateMethods", arg: tagged,
+			wantError: `tag "part": the output package cannot name element type interface{handle()}`,
+		},
+		{
+			name: "private interface of a declared tag", constructor: "NewHiddenHandlers", arg: tagged, tags: declared,
+			wantError: `tag "part": the output package cannot name element type ` + app + ".hiddenHandler",
+		},
+		{
+			name: "slice of a service", constructor: "NewHiddenHandlers", arg: di.Argument{Kind: di.ArgServiceRef, Value: "handlers"},
+			wantError: "the output package cannot name slice type []" + app + ".hiddenHandler",
+		},
+		{
+			name: "parameter", constructor: "NewNamedGroup", arg: di.Argument{Kind: di.ArgParam, Value: "name"},
+			wantError: "the output package cannot name parameter type " + app + ".hiddenName",
+		},
+	} {
+		for _, public := range []bool{true, false} {
+			t.Run(fmt.Sprintf("%s/public=%t", tt.name, public), func(t *testing.T) {
+				tt.arg.SourceLoc = srcloc.NewLocation("gendi.yaml", 6, 14)
+				cfg := &di.Config{
+					Tags:       tt.tags,
+					Parameters: map[string]di.Parameter{"name": {Value: di.NewStringLiteral("a")}},
+					Services: map[string]di.Service{
+						"handlers": {Constructor: di.Constructor{Func: app + ".NewHandlers"}},
+						"consumer": {
+							Constructor: di.Constructor{Func: app + "." + tt.constructor, Args: []di.Argument{tt.arg}},
+							Public:      public,
+						},
+						"other": {Constructor: di.Constructor{Func: app + ".NewA"}, Public: true},
+					},
+				}
+				if public {
+					assertCodegen(t, cfg, nil, nil, []string{`gendi.yaml:6:14: service "consumer" arg[0]: ` + tt.wantError})
+					return
+				}
+				assertCodegen(t, cfg, []string{"GetOther()"}, []string{tt.constructor}, nil)
+			})
+		}
+	}
+}
+
+func TestInaccessiblePublicTag(t *testing.T) {
+	const app = "github.com/gendi-org/gendi/generator/testdata/app"
+	cfg := &di.Config{
+		Tags: map[string]di.Tag{
+			"part": {ElementType: app + ".hiddenHandler", Public: true, SourceLoc: srcloc.NewLocation("gendi.yaml", 3, 5)},
+		},
+		Services: map[string]di.Service{"other": {Constructor: di.Constructor{Func: app + ".NewA"}, Public: true}},
+	}
+	assertCodegen(t, cfg, nil, nil, []string{
+		`gendi.yaml:3:5: tag "part": the output package cannot name element type ` + app + ".hiddenHandler",
+	})
+}
+
+func TestTaggedFunctionType(t *testing.T) {
+	const appPkg = "github.com/gendi-org/gendi/generator/testdata/app"
+	for _, constructor := range []string{"NewCallbackSlice", "NewCallbackMap", "NewCallbackSequence"} {
+		t.Run(constructor, func(t *testing.T) {
+			cfg := &di.Config{Services: map[string]di.Service{
+				"callback": {
+					Constructor: di.Constructor{Func: appPkg + ".NewCallback"},
+					Tags:        []di.ServiceTag{{Name: "callback"}},
+				},
+				"group": {
+					Constructor: di.Constructor{
+						Func: appPkg + "." + constructor,
+						Args: []di.Argument{{Kind: di.ArgTagged, Value: "callback"}},
+					},
+					Public: true,
+				},
+			}}
+			assertCodegen(t, cfg, []string{"iter.Seq2[string, func()]", "return app." + constructor + "("}, nil, nil)
+		})
+	}
 }

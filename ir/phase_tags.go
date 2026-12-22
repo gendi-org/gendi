@@ -6,12 +6,14 @@ import (
 
 	di "github.com/gendi-org/gendi"
 	"github.com/gendi-org/gendi/srcloc"
+	"github.com/gendi-org/gendi/typeres"
 	"github.com/gendi-org/gendi/xmaps"
 )
 
 // tagPhase builds tags from config
 type tagPhase struct {
-	resolver TypeResolver
+	resolver  TypeResolver
+	outputPkg typeres.OutputPackage
 }
 
 // Apply converts config tags to IR tags
@@ -46,7 +48,7 @@ func (p *tagPhase) Apply(cfg *di.Config, container *Container) error {
 					return srcloc.Errorf(tag.SourceLoc, "tag %q autoconfigure element_type must be an interface", name)
 				}
 			}
-			irTag.ElementType = elemType
+			irTag.ElementType = p.outputPkg.PreferVisible(elemType)
 		}
 	}
 	return nil

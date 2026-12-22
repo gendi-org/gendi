@@ -5,12 +5,15 @@ import (
 
 	di "github.com/gendi-org/gendi"
 	"github.com/gendi-org/gendi/srcloc"
+	"github.com/gendi-org/gendi/typeres"
 	"github.com/gendi-org/gendi/xmaps"
 )
 
 // serviceRefResolverPhase needs the result types of all constructors.
 // A service can refer to a constructor that GenDI resolves later.
-type serviceRefResolverPhase struct{}
+type serviceRefResolverPhase struct {
+	outputPkg typeres.OutputPackage
+}
 
 func (p *serviceRefResolverPhase) sliceConversion(from, to types.Type) *SliceConversion {
 	src, srcOK := from.Underlying().(*types.Slice)
@@ -19,10 +22,10 @@ func (p *serviceRefResolverPhase) sliceConversion(from, to types.Type) *SliceCon
 		return nil
 	}
 
-	target := unwrapPrivateAliases(to)
-	if named, ok := target.(*types.Named); ok && !named.Obj().Exported() {
-		// An unnamed slice also fits a private parameter type in another package.
-		target = unwrapPrivateAliases(dst)
+	target := p.outputPkg.VisibleType(to)
+	if named, ok := target.(*types.Named); target == nil || ok && !named.Obj().Exported() {
+		// An unnamed slice also fits a private parameter type.
+		target = p.outputPkg.PreferVisible(dst)
 	}
 	return &SliceConversion{
 		Target:       target,

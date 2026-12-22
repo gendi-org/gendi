@@ -142,7 +142,8 @@ Public services (including desugared public tags) are the generation roots.
 Services unreachable from any root are removed after validation and are not
 emitted; the parameters only they injected are pruned with them. Pruning runs
 after type checking, so errors in an unreachable service still fail
-generation. The `expose-all` pass makes every service public and therefore
+generation. The check of the type names that the output package can use runs
+after pruning, because the generated code does not contain the other names. The `expose-all` pass makes every service public and therefore
 leaves nothing to prune.
 
 ## Error Reporting

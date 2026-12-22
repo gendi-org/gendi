@@ -196,13 +196,13 @@ func TestWorkflow(t *testing.T) {
 		},
 		{
 			name:           "tag_type_inference",
-			expectedOutput: "1 1 lib.List\n1 1 []int\n2\n2\n2\n",
+			expectedOutput: "1 1 lib.List\n1 1 []int\n2\n2\n2\n3\n",
 		},
 		{
 			name: "tagged_private_types",
-			expectedOutput: "list: orders, users, users\n" +
-				"routes:\n- orders: orders\n- /members: users\n- /users: users\n" +
-				"map:\n- /members: users\n- /users: users\n- orders: orders\n",
+			expectedOutput: "list: item, orders, users, users\n" +
+				"routes:\n- adapter: item\n- orders: orders\n- /members: users\n- /users: users\n" +
+				"map:\n- /members: users\n- /users: users\n- adapter: item\n- orders: orders\n",
 		},
 		{
 			name:           "generic_channel",
