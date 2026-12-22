@@ -1,0 +1,24 @@
+.gendi-hero {
+  display: grid;
+  align-items: center;
+  gap: 2rem;
+  width: 100%;
+  margin-bottom: 3rem;
+}
+
+.gendi-hero h1 {
+  text-wrap: balance;
+}
+
+.gendi-hero video {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 1rem;
+  background: #101723;
+}
+
+@media (min-width: 64rem) {
+  .gendi-hero {
+    grid-template-columns: 4fr 5fr;
+  }
+}

@@ -2,22 +2,23 @@
 layout: hextra-home
 ---
 
+<div class="gendi-hero">
+<div class="hx:flex hx:flex-col hx:items-start hx:gap-4">
 {{< hextra/hero-headline >}}
-  Compile-time dependency injection&nbsp;<br class="sm:hx-block hx-hidden" />for Go
+  Compile-time dependency injection for Go
 {{< /hextra/hero-headline >}}
 
-<div class="hx-mt-6 hx-mb-6">
 {{< hextra/hero-subtitle >}}
-  Declare services in YAML, get a type-checked container in Go&nbsp;<br class="sm:hx-block hx-hidden" />with zero runtime reflection.
+  Declare services in YAML, get a type-checked container in Go with zero runtime reflection.
 {{< /hextra/hero-subtitle >}}
-</div>
 
-<div class="hx-mb-6">
 {{< hextra/hero-button text="Get Started" link="docs" >}}
-</div>
 
-<div class="hx-mb-12 hx-text-sm hx-text-gray-500 dark:hx-text-gray-400">
+<div class="hx:text-sm hx:text-gray-500 hx:dark:text-gray-400">
 Writing configuration with an AI agent? Point it at <a href="/llms.txt"><code>gendi.dev/llms.txt</code></a> — one fetch, the whole syntax.
+</div>
+</div>
+{{< wiring-story >}}
 </div>
 
 {{< hextra/feature-grid >}}

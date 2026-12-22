@@ -1,0 +1,14 @@
+{{- $base := "https://gendi-org.github.io/gendi-animation/" -}}
+<video id="wiring-story" controls muted loop playsinline preload="none"
+  src="{{ $base }}wiring-story.mp4" poster="{{ $base }}poster.png"
+  aria-label="GenDI generates a Go container from YAML. The demo shows how to add the Shipping controller and test its route.">
+  <a href="{{ $base }}">Watch the GenDI demo</a>
+</video>
+<script>
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    const video = document.getElementById("wiring-story");
+    video.play().catch(() => {
+      // The visitor can use the controls if the browser blocks autoplay.
+    });
+  }
+</script>
