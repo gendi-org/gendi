@@ -6,6 +6,7 @@ import (
 
 	di "github.com/gendi-org/gendi"
 	"github.com/gendi-org/gendi/srcloc"
+	"github.com/gendi-org/gendi/typeres"
 	"github.com/gendi-org/gendi/xmaps"
 )
 
@@ -24,14 +25,8 @@ const (
 // After this phase, container.tags is empty and every TaggedArg refers to
 // the sequence service of its tag through Argument.Service.
 type tagDesugarPhase struct {
-	resolver TypeResolver
-}
-
-// canInstantiate reports whether createTagService supports the element type.
-// The resolver does not find literals of function, struct, and interface types.
-func (p *tagDesugarPhase) canInstantiate(elem types.Type) bool {
-	_, err := p.resolver.LookupType(types.TypeString(elem, nil))
-	return err == nil
+	resolver  TypeResolver
+	outputPkg typeres.OutputPackage
 }
 
 func (p *tagDesugarPhase) createTagService(tag *Tag, entries []*ServiceTag) (*Service, error) {
@@ -40,11 +35,14 @@ func (p *tagDesugarPhase) createTagService(tag *Tag, entries []*ServiceTag) (*Se
 		return nil, fmt.Errorf("lookup stdlib.MakeSeq2: %w", err)
 	}
 
-	elemTypeStr := types.TypeString(tag.ElementType, nil)
-	sig, typeArgs, err := p.resolver.InstantiateFunc(fn, []string{elemTypeStr})
+	// A lookup by name does not support function, struct, and interface
+	// literals.
+	typeArgs := []types.Type{tag.ElementType}
+	instance, err := types.Instantiate(nil, fn.Type(), typeArgs, true)
 	if err != nil {
-		return nil, fmt.Errorf("instantiate MakeSeq2[%s]: %w", elemTypeStr, err)
+		return nil, fmt.Errorf("instantiate MakeSeq2[%s]: %w", tag.ElementType, err)
 	}
+	sig := instance.(*types.Signature)
 
 	// MakeSeq2 takes the keys first, then one service per key.
 	keys := make([]string, len(entries))
@@ -90,7 +88,7 @@ func (p *tagDesugarPhase) Apply(_ *di.Config, container *Container) error {
 		if !builder.needsCollection() {
 			continue
 		}
-		entries, err := builder.collectionEntries(p.canInstantiate)
+		entries, err := builder.collectionEntries(p.outputPkg)
 		if err != nil {
 			return err
 		}

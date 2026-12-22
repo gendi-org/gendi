@@ -70,3 +70,16 @@ services:
         - "!tagged:callbacks"
         - "!tagged:callbacks"
     public: true
+
+  point:
+    constructor:
+      func: "test/lib.NewPoint"
+    tags:
+      - "point"
+
+  sum_points:
+    constructor:
+      func: "test/lib.SumPoints"
+      args:
+        - "!tagged:point"
+    public: true

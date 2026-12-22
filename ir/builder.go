@@ -6,6 +6,7 @@ import (
 	"go/types"
 
 	di "github.com/gendi-org/gendi"
+	"github.com/gendi-org/gendi/typeres"
 )
 
 // TypeResolver resolves type strings to Go types.
@@ -26,21 +27,22 @@ type Builder struct {
 	phases []Phase
 }
 
-// NewBuilder creates a new IR builder.
-func NewBuilder(resolver TypeResolver) *Builder {
+// NewBuilder creates a new IR builder. The IR names only the types that
+// outputPkg can use.
+func NewBuilder(resolver TypeResolver, outputPkg typeres.OutputPackage) *Builder {
 	sizes := resolver.Sizes()
 	phases := []Phase{
 		// Phase 1: Build foundational structures
 		&parameterPhase{},
-		&tagPhase{resolver: resolver},
+		&tagPhase{resolver: resolver, outputPkg: outputPkg},
 		&servicePhase{},
 
 		// Phase 2: Resolve constructors
 		&constructorResolverPhase{typeResolver: resolver, argResolver: newArgResolver(resolver, sizes)},
-		&serviceRefResolverPhase{},
+		&serviceRefResolverPhase{outputPkg: outputPkg},
 		&autoTagPhase{},
 		// Each tag collection becomes a service before the dependency check.
-		&tagDesugarPhase{resolver: resolver},
+		&tagDesugarPhase{resolver: resolver, outputPkg: outputPkg},
 		// Build dependency graph for all services (requires desugared tags)
 		&dependencyBuilderPhase{},
 
@@ -52,6 +54,9 @@ func NewBuilder(resolver TypeResolver) *Builder {
 		&unreachablePrunePhase{},
 		&unusedParamPrunePhase{},
 		&sharedOptimizerPhase{},
+
+		// Phase 5: Select the type names for the generated code
+		&outputTypePhase{outputPkg: outputPkg},
 	}
 	return &Builder{
 		phases: phases,

@@ -13,7 +13,7 @@ func TestBuilderScopesTagsToOneBuild(t *testing.T) {
 	if err := resolver.LoadPackages([]string{app, StdlibPkgPath}); err != nil {
 		t.Fatal(err)
 	}
-	builder := NewBuilder(resolver)
+	builder := NewBuilder(resolver, "example.com/di")
 	consumer := func(name string, spread bool) di.Service {
 		return di.Service{
 			Constructor: di.Constructor{

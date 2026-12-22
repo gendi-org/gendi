@@ -1,20 +1,37 @@
+parameters:
+  id: 7
+
+tags:
+  indexed:
+    element_type: "*test/handlers.Item"
+
 services:
+  ref:
+    constructor:
+      func: "test/lib.New[test/lib/internal/impl.Name]"
+    public: true
+
+  refs:
+    constructor:
+      func: "github.com/gendi-org/gendi/stdlib.MakeSlice[test/lib/internal/impl.Name]"
+      args:
+        - "@ref"
+    public: true
+
   # One service under two keys: each tag entry is one entry of the
   # collection.
   users:
     constructor:
       func: "test/handlers.NewUsers"
     tags:
-      - name: handler
-        id: /users
-      - name: handler
-        id: /members
+      - { name: "handler", id: "/users" }
+      - { name: "handler", id: "/members" }
 
   orders:
     constructor:
       func: "test/handlers.NewOrders"
     tags:
-      - handler
+      - "handler"
 
   registry:
     constructor:
@@ -23,4 +40,74 @@ services:
         - "!tagged:handler"
         - "!tagged:handler"
         - "!tagged:handler"
+    public: true
+
+  item:
+    constructor:
+      func: "test/handlers.NewItem"
+    shared: true
+    tags:
+      - "item"
+      - "ref"
+
+  index:
+    constructor:
+      func: "test/handlers.NewIndex"
+      args:
+        - "!tagged:item"
+        - "!tagged:item"
+        - "!tagged:ref"
+        - "!tagged:item"
+        - "!tagged:item"
+    tags:
+      - "indexed"
+
+  adapter:
+    constructor:
+      func: "test.NewAdapter"
+      args:
+        - "!tagged:indexed"
+        - "@wrap"
+        - "!tagged:local"
+        - "!tagged:values"
+    tags:
+      - "handler"
+
+  entries:
+    constructor:
+      func: "test/lib.Entries"
+
+  record:
+    constructor:
+      func: "test/lib.NewRecord"
+    tags:
+      - "record"
+
+  record_alias:
+    alias: "@record"
+    public: true
+
+  lib:
+    constructor:
+      func: "test/lib.Count"
+      args:
+        - "!tagged:port"
+        - "!tagged:name"
+        - "!tagged:callback"
+        - "!tagged:record"
+        - "@entries"
+
+  wrap:
+    constructor:
+      func: "test/wrap.Count"
+      args:
+        - "!tagged:port"
+        - "!tagged:record"
+        - "@lib"
+
+  id:
+    constructor:
+      func: "test/lib.NewID"
+      args:
+        - "%id%"
     public: true

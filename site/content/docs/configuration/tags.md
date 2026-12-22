@@ -77,15 +77,22 @@ tagged services have. For example, two constructors request `[][]byte` and
 If a tie remains, GenDI chooses the first type in alphabetical order by
 fully qualified type name. Two interfaces with the same methods can tie.
 
-GenDI cannot use a function, struct, or interface literal as the element type.
-It ignores such a type if another type fits. Otherwise, generation fails.
-Declare a type with a name, such as `type Callback func()`, and use it in the
-constructor parameters.
-
 GenDI only considers types that a consumer requests. For example, suppose
 that two constructors request `[]io.Reader` and `[]io.Writer`. Neither
 interface satisfies the other. Set `element_type` to `io.ReadWriter` if
 each tagged service implements both interfaces.
+
+The output package must be able to name the element type, unless only
+unreachable services use the tag. GenDI can use an accessible alias from one
+consumer for another consumer of the same tag. For example, if `Public` is an
+alias for `hidden`, GenDI can use `[]Public` for both `[]hidden` and
+`[]Public`. If the output package cannot import an alias from an `internal`
+package, GenDI uses the type that the alias names.
+
+An anonymous struct with a private field belongs to the package that declares
+the field. To use it in another package, give it an exported alias. Use that
+alias in a constructor parameter or in `element_type`. If a tagged constructor
+returns that same struct, GenDI also uses the alias for the service getter.
 
 If a tag has no consumers and you omit `element_type`, GenDI skips the tag.
 A public tag and a tag with `autoconfigure: true` always require an explicit

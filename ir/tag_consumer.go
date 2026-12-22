@@ -2,6 +2,7 @@ package ir
 
 import (
 	"go/types"
+	"slices"
 
 	"github.com/gendi-org/gendi/srcloc"
 )
@@ -30,10 +31,12 @@ func (c tagConsumer) mismatch(elem types.Type) error {
 		c.serviceID, c.index, c.arg.Tag.Name, elem, c.elem)
 }
 
-func (c tagConsumer) resolveSlice() {
+func (c tagConsumer) resolveSlice(candidates []types.Type) {
 	elem := c.arg.Tag.ElementType
 	if !types.Identical(elem, c.elem) {
-		elem = unwrapPrivateAliases(c.elem)
+		// Another consumer can supply an accessible alias for this type.
+		i := slices.IndexFunc(candidates, func(t types.Type) bool { return types.Identical(t, c.elem) })
+		elem = candidates[i]
 	}
 	// The target is an unnamed slice: the named type of the parameter can be
 	// private to another package.

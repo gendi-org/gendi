@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/gendi-org/gendi/srcloc"
+	"github.com/gendi-org/gendi/typeres"
 )
 
 // tagBuilder keeps the consumers only until each argument has its sequence
@@ -54,34 +55,33 @@ func (b *tagBuilder) serviceType() types.Type {
 }
 
 // candidates returns the element types that the consumers request. Types that
-// canInstantiate rejects come last: if no other type fits, the error names one
-// of them. Two candidates can be different names for the same type.
-func (b *tagBuilder) candidates(canInstantiate func(types.Type) bool) []types.Type {
-	var supported, unsupported []types.Type
+// the output package can name come first. outputTypePhase rejects the other
+// types, but only if a reachable service needs them.
+func (b *tagBuilder) candidates(output typeres.OutputPackage) []types.Type {
+	var visible, hidden []types.Type
 	for _, c := range b.consumers {
-		elem := unwrapPrivateAliases(types.Unalias(c.elem))
-		if canInstantiate(elem) {
-			supported = append(supported, elem)
+		if elem := output.VisibleType(c.elem); elem != nil {
+			visible = append(visible, elem)
 		} else {
-			unsupported = append(unsupported, elem)
+			hidden = append(hidden, c.elem)
 		}
 	}
 	// Distinct interfaces can have the same method set. Sort by type name, so
 	// a change to a service ID cannot change the inferred type.
 	byName := func(x, y types.Type) int { return strings.Compare(x.String(), y.String()) }
-	slices.SortFunc(supported, byName)
-	slices.SortFunc(unsupported, byName)
+	slices.SortFunc(visible, byName)
+	slices.SortFunc(hidden, byName)
 
 	// A conversion between a defined type and its underlying type changes the
 	// dynamic type that an interface consumer gets. Prefer the type that the
 	// services already have.
 	if common := b.serviceType(); common != nil {
-		i := slices.IndexFunc(supported, func(t types.Type) bool { return types.Identical(t, common) })
+		i := slices.IndexFunc(visible, func(t types.Type) bool { return types.Identical(t, common) })
 		if i > 0 {
-			supported[0], supported[i] = supported[i], supported[0]
+			visible[0], visible[i] = visible[i], visible[0]
 		}
 	}
-	return append(supported, unsupported...)
+	return slices.Concat(visible, hidden)
 }
 
 func (b *tagBuilder) validateEntries(elem types.Type) error {
@@ -95,13 +95,13 @@ func (b *tagBuilder) validateEntries(elem types.Type) error {
 	return nil
 }
 
-func (b *tagBuilder) resolveElementType(canInstantiate func(types.Type) bool) error {
+func (b *tagBuilder) resolveElementType(candidates []types.Type) error {
 	if b.tag.ElementType != nil {
 		return b.validateEntries(b.tag.ElementType)
 	}
 
 	var mismatch error
-	for _, elem := range b.candidates(canInstantiate) {
+	for _, elem := range candidates {
 		if slices.ContainsFunc(b.consumers, func(c tagConsumer) bool { return !c.accepts(elem) }) {
 			continue
 		}
@@ -180,13 +180,14 @@ func (b *tagBuilder) validateKeys(entries []*ServiceTag) error {
 	return nil
 }
 
-func (b *tagBuilder) collectionEntries(canInstantiate func(types.Type) bool) ([]*ServiceTag, error) {
-	if err := b.resolveElementType(canInstantiate); err != nil {
+func (b *tagBuilder) collectionEntries(output typeres.OutputPackage) ([]*ServiceTag, error) {
+	candidates := b.candidates(output)
+	if err := b.resolveElementType(candidates); err != nil {
 		return nil, err
 	}
 	for _, c := range b.consumers {
 		if c.arg.TagShape == TagShapeSlice {
-			c.resolveSlice()
+			c.resolveSlice(candidates)
 		}
 	}
 	entries := b.sortEntries()

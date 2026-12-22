@@ -10,10 +10,24 @@ services:
   plain:
     constructor:
       func: "strings.Fields"
-      args: ["plain"]
+      args:
+        - "plain"
+
+  boxed:
+    constructor:
+      func: "test.Box"
+      args:
+        - "@source"
 
   result:
-    public: true
     constructor:
       func: "test/lists.NewResult"
-      args: ["@source", "@source", "@source", "@source", "@plain", "@empty", "@source"]
+      args:
+        - "@source"
+        - "@source"
+        - "@source"
+        - "@source"
+        - "@plain"
+        - "@empty"
+        - "@boxed"
+    public: true

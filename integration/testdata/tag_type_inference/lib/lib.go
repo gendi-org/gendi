@@ -36,3 +36,13 @@ func CountCallbacks(unnamed [][]func(), named [][]Callback) int { return len(unn
 func CountClosers(named []io.Closer, unnamed []interface{ Close() error }) int {
 	return len(named) + len(unnamed)
 }
+
+func NewPoint() struct{ X int } { return struct{ X int }{X: 3} }
+
+func SumPoints(points []struct{ X int }) int {
+	sum := 0
+	for _, point := range points {
+		sum += point.X
+	}
+	return sum
+}

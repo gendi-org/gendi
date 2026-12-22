@@ -380,6 +380,25 @@ Use separate tags or change the parameter types. If another type satisfies
 all consumers, set [`element_type`](configuration/tags.md#declared-and-implicit-tags)
 to that type.
 
+## the output package cannot name type A
+
+```
+service "report" arg[0]: tag "record": the output package cannot name element type struct{id int}
+service "report" arg[0]: the output package cannot name slice type []example.com/myapp/names.hidden
+service "logger" arg[0]: the output package cannot name parameter type example.com/myapp/log.level
+service "record": the output package cannot name return type struct{id int}
+service "size" constructor.func: the output package cannot name type argument test/lib/internal/impl.Token
+```
+
+The generated code must contain the name of this type, but the type is private
+to another package or is in an `internal` package. A struct with a private
+field, such as `struct{id int}`, also belongs to the package that declares it.
+Declare an exported alias in a package that the container can import, for
+example `type Record = struct{ id int }`. Then use that alias in the signature
+of the constructor. For a tag, you can also use the alias as the
+[`element_type`](configuration/tags.md#declared-and-implicit-tags). See
+[Type Names in the Generated Code](configuration/services.md#type-names-in-the-generated-code).
+
 ## tag "x": element type A must be identical to B
 
 ```

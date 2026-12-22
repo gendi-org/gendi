@@ -13,3 +13,4 @@ func (c *Container) MustClosers() int { panic("stub") }
 func (c *Container) MustCountWords() int { panic("stub") }
 
 func (c *Container) MustCountCallbacks() int { panic("stub") }
+func (c *Container) MustSumPoints() int      { panic("stub") }

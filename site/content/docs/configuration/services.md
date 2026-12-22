@@ -56,6 +56,21 @@ Use a YAML sequence for `constructor.args`, even for one [argument](./arguments.
 GenDI reads `args: ["hello"]` and `args: !!seq ["hello"]` the same way.
 For a call with no arguments, omit `args` or use `args: []`.
 
+## Type Names in the Generated Code
+
+The output package must be able to name each type that the generated code
+contains:
+
+- the return type of a constructor;
+- the type arguments of a generic constructor;
+- the defined type of a parameter that gets a `%param%` value;
+- the element type of a slice that GenDI converts.
+
+If a package boundary hides an alias, GenDI uses the type that the alias
+names. GenDI checks these names only for [reachable services](./visibility.md#reachability).
+For a tagged service, GenDI can use an
+[alias from the tag](./tags.md#declared-and-implicit-tags) for the same type.
+
 ## The `type` Field
 
 `type` is optional. When omitted, the service type is the constructor's

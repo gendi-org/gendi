@@ -162,6 +162,11 @@ flags for the services of the same file (per file; not inherited across
 imports). Any other field in `_default` is an error. Built-in defaults:
 `shared: true`, `public: false`, `autoconfigure: true`.
 
+The output package must be able to name the types in the generated code of
+each reachable service: return types, type arguments of constructors, defined
+types of `%param%` arguments, and element types of converted slices. GenDI
+expands an inaccessible alias. A private type needs an exported alias.
+
 ## Parameters
 
 Declared as plain scalar defaults (no `type` field; null and mapping values
@@ -198,8 +203,8 @@ checks defaults against the range of the target architecture.
   Maps and sequences require the exact type. If multiple types qualify,
   GenDI prefers the type that all tagged services have. It breaks ties by
   fully qualified type name.
-- The element type cannot be a function, struct, or interface literal. Use a
-  type with a name.
+- GenDI can reuse an accessible alias of the element type from another
+  consumer of the same tag.
 - If only a type outside that set works, declare it with `element_type`.
   Public tags and tags with `autoconfigure: true` require `element_type`.
 - Key of a service in a map or a sequence: the tag attribute `id` (reserved,

@@ -63,7 +63,9 @@ file.
   it collects
 - A config in which nothing is public generates a container with no services
 - Pruning happens after all type checking, so an unreachable service with a
-  broken constructor still fails generation
+  broken constructor still fails generation. Only the check of the
+  [type names in the generated code](./services.md#type-names-in-the-generated-code)
+  skips unreachable services
 - Importing a large config costs nothing at runtime: the services you do not
   reach are not generated
 

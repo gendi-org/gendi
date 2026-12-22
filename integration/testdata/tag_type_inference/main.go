@@ -9,4 +9,5 @@ func main() {
 	fmt.Println(c.MustClosers())
 	fmt.Println(c.MustCountWords())
 	fmt.Println(c.MustCountCallbacks())
+	fmt.Println(c.MustSumPoints())
 }
