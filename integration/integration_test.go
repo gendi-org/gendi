@@ -107,6 +107,10 @@ func TestWorkflow(t *testing.T) {
 	}{
 		// Basic tests
 		{
+			name:           "name_conflicts",
+			expectedOutput: "0\n",
+		},
+		{
 			name:           "basic_service",
 			expectedOutput: "Hello, World!\n",
 		},

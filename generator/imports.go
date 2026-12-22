@@ -51,6 +51,17 @@ func (m *ImportManager) ReserveImport(path, alias string) {
 	m.used[alias] = true
 }
 
+// Imports and generated variables share a set of names. Either one can
+// occur first when the renderer visits a constructor.
+func (m *ImportManager) reserveName(base string) string {
+	name := base
+	for i := 2; m.used[name]; i++ {
+		name = fmt.Sprintf("%s%d", base, i)
+	}
+	m.used[name] = true
+	return name
+}
+
 func (m *ImportManager) qualifier(pkg *types.Package) string {
 	if pkg.Path() == m.outputPkgPath {
 		return ""
@@ -63,26 +74,12 @@ func (m *ImportManager) qualifier(pkg *types.Package) string {
 		return alias
 	}
 	base := pkg.Name()
-	alias := base
-	if alias == "" {
-		alias = "pkg"
+	if base == "" {
+		base = "pkg"
 	}
-	if m.aliasInUse(alias) {
-		for i := 2; ; i++ {
-			candidate := fmt.Sprintf("%s%d", alias, i)
-			if !m.aliasInUse(candidate) {
-				alias = candidate
-				break
-			}
-		}
-	}
+	alias := m.reserveName(base)
 	m.aliases[pkg.Path()] = alias
-	m.used[alias] = true
 	return alias
-}
-
-func (m *ImportManager) aliasInUse(alias string) bool {
-	return m.used[alias]
 }
 
 // pkgAlias returns the name under which emitted code refers to a package that

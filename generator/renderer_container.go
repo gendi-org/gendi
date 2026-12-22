@@ -20,6 +20,7 @@ type ContainerRenderer struct {
 	getterRegistry *GetterRegistry
 	inliner        Inliner
 	containerName  string
+	variables      map[string]string
 }
 
 func NewContainerRenderer(
@@ -35,7 +36,18 @@ func NewContainerRenderer(
 		getterRegistry: getters,
 		inliner:        inliner,
 		containerName:  containerName,
+		variables:      make(map[string]string),
 	}
+}
+
+func (r *ContainerRenderer) variable(prefix, id string) string {
+	base := r.identGenerator.Var(prefix, id)
+	if name, ok := r.variables[base]; ok {
+		return name
+	}
+	name := r.importManager.reserveName(base)
+	r.variables[base] = name
+	return name
 }
 
 func (r *ContainerRenderer) assignNames(ctx *GenContext) error {
@@ -222,7 +234,7 @@ func (r *ContainerRenderer) constructorCall(ctx *GenContext, svc *serviceDef, re
 	recv := cons.methodRecvID
 	recvGetter := ctx.services[recv].privateGetterName
 	recvExpr := fmt.Sprintf("c.%s()", recvGetter)
-	recvVar := r.identGenerator.Var("recv", svc.id)
+	recvVar := r.variable("recv", svc.id)
 	if returnsErr {
 		stmts = append(stmts, fmt.Sprintf("%s, err := %s", recvVar, recvExpr))
 		stmts = append(stmts, serviceReceiverError(r.importManager, svc.id, recv))
@@ -253,6 +265,12 @@ func (r *ContainerRenderer) getterBuildExpr(svc *serviceDef) string {
 }
 
 func (r *ContainerRenderer) Render(cfg *di.Config, ctx *GenContext, body *bytes.Buffer) error {
+	// Reserve fixed identifiers before the first import gets a name.
+	r.importManager.ReserveAliases(types.Universe.Names()...)
+	r.importManager.ReserveAliases("init", "c", "err", "zero", "res", "idx", "item", "yield")
+	r.importManager.ReserveAliases(r.containerName, r.containerName+"Option", "New"+r.containerName,
+		defaultParametersName(r.containerName), withErrorHandlerName(r.containerName), withParameterCasterName(r.containerName))
+
 	// The container struct and getters reference these packages by fixed
 	// names; fmt is required separately only when emitted code needs it.
 	r.importManager.ReserveImport("sync", "sync")

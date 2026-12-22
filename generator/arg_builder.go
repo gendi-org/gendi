@@ -35,7 +35,7 @@ func (b *serviceRefBuilder) build(ctx *argBuildContext) (string, []string, error
 	}
 
 	call := fmt.Sprintf("c.%s()", dep.privateGetterName)
-	depVar := ctx.rnd.identGenerator.Var(fmt.Sprintf("arg%d", ctx.argIndex), dep.id)
+	depVar := ctx.rnd.variable(fmt.Sprintf("arg%d", ctx.argIndex), dep.id)
 	var stmts []string
 	if ctx.returnsErr {
 		stmts = append(stmts,
@@ -55,7 +55,7 @@ func (b *serviceRefBuilder) build(ctx *argBuildContext) (string, []string, error
 		return fmt.Sprintf("%s(%s)", target, depVar), stmts, nil
 	}
 
-	destVar := ctx.rnd.identGenerator.Var(fmt.Sprintf("arg%d_slice", ctx.argIndex), dep.id)
+	destVar := ctx.rnd.variable(fmt.Sprintf("arg%d_slice", ctx.argIndex), dep.id)
 	stmts = append(stmts,
 		fmt.Sprintf("%s := make(%s, len(%s))", destVar, target, depVar),
 		fmt.Sprintf("for idx, item := range %s {", depVar),
@@ -79,12 +79,11 @@ func (b *taggedBuilder) build(ctx *argBuildContext) (string, []string, error) {
 		return "", nil, fmt.Errorf("unknown service %q", arg.Service.ID)
 	}
 	im := ctx.rnd.importManager
-	ig := ctx.rnd.identGenerator
-
-	seqVar := ig.Var(fmt.Sprintf("arg%d_tagged", ctx.argIndex), arg.Tag.Name)
+	seqPrefix := fmt.Sprintf("arg%d_tagged", ctx.argIndex)
 	if arg.TagShape == ir.TagShapeSlice {
-		seqVar = ig.Var(fmt.Sprintf("arg%d_seq", ctx.argIndex), arg.Tag.Name)
+		seqPrefix = fmt.Sprintf("arg%d_seq", ctx.argIndex)
 	}
+	seqVar := ctx.rnd.variable(seqPrefix, arg.Tag.Name)
 	call := fmt.Sprintf("c.%s()", dep.privateGetterName)
 	var stmts []string
 	if ctx.returnsErr {
@@ -113,7 +112,7 @@ func (b *taggedBuilder) build(ctx *argBuildContext) (string, []string, error) {
 	default:
 		// The loop converts the elements, and the literal keeps an empty
 		// collection non-nil.
-		destVar := ig.Var(fmt.Sprintf("arg%d_tagged", ctx.argIndex), arg.Tag.Name)
+		destVar := ctx.rnd.variable(fmt.Sprintf("arg%d_tagged", ctx.argIndex), arg.Tag.Name)
 		stmts = append(stmts,
 			fmt.Sprintf("%s := %s{}", destVar, im.typeString(arg.Conversion.Target)),
 			fmt.Sprintf("for _, item := range %s {", seqVar),
@@ -134,7 +133,7 @@ func (b *paramRefBuilder) build(ctx *argBuildContext) (string, []string, error) 
 		return "", nil, err
 	}
 	name := ctx.argument.Parameter.Name
-	paramVar := ctx.rnd.identGenerator.Var(fmt.Sprintf("param%d", ctx.argIndex), name)
+	paramVar := ctx.rnd.variable(fmt.Sprintf("param%d", ctx.argIndex), name)
 	stmts := []string{
 		// c.paramsResolver combines the lookup and the contextual cast for
 		// this injection site in one call.
@@ -219,7 +218,7 @@ func (b *fieldAccessBuilder) build(ctx *argBuildContext) (string, []string, erro
 		}
 
 		call := fmt.Sprintf("c.%s()", dep.privateGetterName)
-		depVar := ctx.rnd.identGenerator.Var(fmt.Sprintf("arg%d", ctx.argIndex), dep.id)
+		depVar := ctx.rnd.variable(fmt.Sprintf("arg%d", ctx.argIndex), dep.id)
 		if ctx.returnsErr {
 			stmts := []string{
 				fmt.Sprintf("%s, err := %s", depVar, call),
