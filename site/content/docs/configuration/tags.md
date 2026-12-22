@@ -54,18 +54,40 @@ what buys the optional behaviour — only a declared tag can set
 `!spread:!tagged:name` can also create an implicit tag. If no service has
 that tag, the constructor receives zero variadic arguments.
 
-When `element_type` is omitted, it is inferred from the constructor arguments
-that consume the tag via `!tagged:name` — the `T` of any
-[shape](#collection-shapes); if several constructors consume the same tag,
-their element types must be compatible. A tag with neither a
-declared nor an inferable element type — nothing consumes it — is silently
-skipped: no collection is built and the services carrying it keep their tag
-without effect. `public` and `autoconfigure` tags always need an explicit
-`element_type`, since a public getter has to have a type and autoconfigure
-matches against one.
+If you omit `element_type`, GenDI considers the element types of all
+[constructor parameters](#collection-shapes) that consume the tag.
+The order of the consumers and their service IDs do not affect the choice.
+GenDI selects a type that meets all three conditions.
 
-Once the element type is known, every tagged service's type must be
-assignable to it, or generation fails naming the service and both types.
+- Each tagged service must be assignable to the selected type.
+- The selected type must be assignable to the element type of each slice.
+- Each map and sequence must have the selected type as its element type.
+
+If `*HandlerA` implements `Handler`, GenDI selects `*HandlerA` for
+`[]Handler` and `map[string]*HandlerA`. Every service with this tag must
+then supply a `*HandlerA`.
+
+If multiple types meet all three conditions, GenDI prefers the type that all
+tagged services have. For example, two constructors request `[][]byte` and
+`[]json.RawMessage`. If each tagged service is a `[]byte`, GenDI selects
+`[]byte`. A third constructor that requests `[]any` then gets `[]byte` values.
+
+If a tie remains, GenDI chooses the first type in alphabetical order by
+fully qualified type name. Two interfaces with the same methods can tie.
+
+GenDI cannot use a function, struct, or interface literal as the element type.
+It ignores such a type if another type fits. Otherwise, generation fails.
+Declare a type with a name, such as `type Callback func()`, and use it in the
+constructor parameters.
+
+GenDI only considers types that a consumer requests. For example, suppose
+that two constructors request `[]io.Reader` and `[]io.Writer`. Neither
+interface satisfies the other. Set `element_type` to `io.ReadWriter` if
+each tagged service implements both interfaces.
+
+If a tag has no consumers and you omit `element_type`, GenDI skips the tag.
+A public tag and a tag with `autoconfigure: true` always require an explicit
+`element_type`.
 
 ## Tagged Services
 

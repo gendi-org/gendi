@@ -192,6 +192,16 @@ checks defaults against the range of the target architecture.
 
 ## Tagged Collections
 
+- If you omit `element_type`, GenDI selects an element type from all
+  consumers of the tag. Consumer order does not matter. Each tagged service
+  must be assignable to that type. Each slice must accept its values.
+  Maps and sequences require the exact type. If multiple types qualify,
+  GenDI prefers the type that all tagged services have. It breaks ties by
+  fully qualified type name.
+- The element type cannot be a function, struct, or interface literal. Use a
+  type with a name.
+- If only a type outside that set works, declare it with `element_type`.
+  Public tags and tags with `autoconfigure: true` require `element_type`.
 - Key of a service in a map or a sequence: the tag attribute `id` (reserved,
   a non-empty string); without it, the ID of the service that declares the tag
 - Differs from Symfony: there is no `index_by` on the consumer and no

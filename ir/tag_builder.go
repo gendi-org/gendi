@@ -2,8 +2,10 @@ package ir
 
 import (
 	"cmp"
+	"fmt"
 	"go/types"
 	"slices"
+	"strings"
 
 	"github.com/gendi-org/gendi/srcloc"
 )
@@ -27,9 +29,7 @@ func (b *tagBuilder) addEntry(entry *ServiceTag) {
 
 func (b *tagBuilder) addConsumer(c tagConsumer) (*Argument, error) {
 	c.arg.Tag = b.tag
-	if elem := b.tag.ElementType; elem == nil {
-		b.tag.ElementType = types.Unalias(c.elem)
-	} else if !c.accepts(elem) {
+	if elem := b.tag.ElementType; elem != nil && !c.accepts(elem) {
 		return nil, c.mismatch(elem)
 	}
 	b.consumers = append(b.consumers, c)
@@ -37,7 +37,51 @@ func (b *tagBuilder) addConsumer(c tagConsumer) (*Argument, error) {
 }
 
 func (b *tagBuilder) needsCollection() bool {
-	return b.tag.ElementType != nil
+	return b.tag.ElementType != nil || len(b.consumers) != 0
+}
+
+// serviceType returns the type that all tagged services have, or nil.
+func (b *tagBuilder) serviceType() types.Type {
+	var common types.Type
+	for _, entry := range b.tag.Entries {
+		if common == nil {
+			common = entry.Service.Type
+		} else if !types.Identical(common, entry.Service.Type) {
+			return nil
+		}
+	}
+	return common
+}
+
+// candidates returns the element types that the consumers request. Types that
+// canInstantiate rejects come last: if no other type fits, the error names one
+// of them. Two candidates can be different names for the same type.
+func (b *tagBuilder) candidates(canInstantiate func(types.Type) bool) []types.Type {
+	var supported, unsupported []types.Type
+	for _, c := range b.consumers {
+		elem := unwrapPrivateAliases(types.Unalias(c.elem))
+		if canInstantiate(elem) {
+			supported = append(supported, elem)
+		} else {
+			unsupported = append(unsupported, elem)
+		}
+	}
+	// Distinct interfaces can have the same method set. Sort by type name, so
+	// a change to a service ID cannot change the inferred type.
+	byName := func(x, y types.Type) int { return strings.Compare(x.String(), y.String()) }
+	slices.SortFunc(supported, byName)
+	slices.SortFunc(unsupported, byName)
+
+	// A conversion between a defined type and its underlying type changes the
+	// dynamic type that an interface consumer gets. Prefer the type that the
+	// services already have.
+	if common := b.serviceType(); common != nil {
+		i := slices.IndexFunc(supported, func(t types.Type) bool { return types.Identical(t, common) })
+		if i > 0 {
+			supported[0], supported[i] = supported[i], supported[0]
+		}
+	}
+	return append(supported, unsupported...)
 }
 
 func (b *tagBuilder) validateEntries(elem types.Type) error {
@@ -46,6 +90,48 @@ func (b *tagBuilder) validateEntries(elem types.Type) error {
 		if !types.AssignableTo(svc.Type, elem) {
 			return srcloc.Errorf(entry.SourceLoc, "service %q with tag %q: type %s is not assignable to %s",
 				svc.ID, b.tag.Name, svc.Type, elem)
+		}
+	}
+	return nil
+}
+
+func (b *tagBuilder) resolveElementType(canInstantiate func(types.Type) bool) error {
+	if b.tag.ElementType != nil {
+		return b.validateEntries(b.tag.ElementType)
+	}
+
+	var mismatch error
+	for _, elem := range b.candidates(canInstantiate) {
+		if slices.ContainsFunc(b.consumers, func(c tagConsumer) bool { return !c.accepts(elem) }) {
+			continue
+		}
+
+		// A named type and its unnamed underlying type can both fit all
+		// consumers. Only one of them may accept every service.
+		if err := b.validateEntries(elem); err != nil {
+			mismatch = err
+			continue
+		}
+		b.tag.ElementType = elem
+		return nil
+	}
+	if mismatch != nil {
+		return mismatch
+	}
+
+	uses := make([]string, len(b.consumers))
+	for i, c := range b.consumers {
+		uses[i] = fmt.Sprintf("service %q arg[%d] (%s)", c.serviceID, c.index, c.arg.Type)
+	}
+	return srcloc.Errorf(b.consumers[0].loc, "tag %q: cannot infer element_type for %s", b.tag.Name, strings.Join(uses, ", "))
+}
+
+// elementTypeLoc returns the location of a consumer that requests the element
+// type, or nil.
+func (b *tagBuilder) elementTypeLoc() *srcloc.Location {
+	for _, c := range b.consumers {
+		if types.Identical(c.elem, b.tag.ElementType) {
+			return c.loc
 		}
 	}
 	return nil
@@ -94,9 +180,14 @@ func (b *tagBuilder) validateKeys(entries []*ServiceTag) error {
 	return nil
 }
 
-func (b *tagBuilder) collectionEntries() ([]*ServiceTag, error) {
-	if err := b.validateEntries(b.tag.ElementType); err != nil {
+func (b *tagBuilder) collectionEntries(canInstantiate func(types.Type) bool) ([]*ServiceTag, error) {
+	if err := b.resolveElementType(canInstantiate); err != nil {
 		return nil, err
+	}
+	for _, c := range b.consumers {
+		if c.arg.TagShape == TagShapeSlice {
+			c.resolveSlice()
+		}
 	}
 	entries := b.sortEntries()
 	// A slice consumer does not see the keys.

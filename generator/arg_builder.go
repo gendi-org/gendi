@@ -112,22 +112,10 @@ func (b *taggedBuilder) build(ctx *argBuildContext) (string, []string, error) {
 		return seqVar, stmts, nil
 	default:
 		// The loop converts the elements, and the literal keeps an empty
-		// collection non-nil. The literal is an unnamed slice: the named type
-		// of the parameter can be private to another package. For the same
-		// reason, an element type that is identical to the element type of
-		// the tag is written as the type of the tag: the parameter can name
-		// it through a private alias.
-		slice, ok := ctx.paramType.Underlying().(*types.Slice)
-		if !ok {
-			return "", nil, fmt.Errorf("tagged argument of slice shape has type %s", ctx.paramType)
-		}
-		elem := slice.Elem()
-		if types.Identical(elem, arg.Tag.ElementType) {
-			elem = arg.Tag.ElementType
-		}
+		// collection non-nil.
 		destVar := ig.Var(fmt.Sprintf("arg%d_tagged", ctx.argIndex), arg.Tag.Name)
 		stmts = append(stmts,
-			fmt.Sprintf("%s := []%s{}", destVar, im.typeString(elem)),
+			fmt.Sprintf("%s := %s{}", destVar, im.typeString(arg.Conversion.Target)),
 			fmt.Sprintf("for _, item := range %s {", seqVar),
 			fmt.Sprintf("\t%s = append(%s, item)", destVar, destVar),
 			"}",

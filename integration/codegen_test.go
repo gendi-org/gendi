@@ -1929,3 +1929,79 @@ func TestKeyedTaggedCodegen(t *testing.T) {
 		})
 	}
 }
+
+func TestTaggedElementTypeInference(t *testing.T) {
+	const appPkg = "github.com/gendi-org/gendi/generator/testdata/app"
+	consumer := func(name string, spread bool) di.Service {
+		return di.Service{
+			Constructor: di.Constructor{
+				Func: appPkg + "." + name,
+				Args: []di.Argument{{Kind: di.ArgTagged, Value: "handler", Spread: spread}},
+			},
+			Public: true,
+		}
+	}
+
+	for _, tt := range []struct {
+		name      string
+		concrete  string
+		other     string
+		spread    bool
+		wantError string
+	}{
+		{name: "slice", concrete: "NewHandlerSlice", other: "NewHandlerList"},
+		{name: "map", concrete: "NewHandlerMap", other: "NewHandlerList"},
+		{name: "sequence", concrete: "NewHandlerSequence", other: "NewHandlerList"},
+		{name: "spread", concrete: "NewHandlerSlice", other: "NewServer", spread: true},
+		{
+			name:      "map and sequence require different types",
+			concrete:  "NewHandlerMap",
+			other:     "NewHandlerSequenceRegistry",
+			wantError: "iter.Seq2[string, " + appPkg + ".Handler]",
+		},
+		{
+			name:      "map cannot supply the concrete slice",
+			concrete:  "NewHandlerSlice",
+			other:     "NewHandlerRegistry",
+			wantError: "map[string]" + appPkg + ".Handler",
+		},
+	} {
+		for _, id := range []string{"first", "last"} {
+			t.Run(tt.name+"/"+id, func(t *testing.T) {
+				cfg := &di.Config{Services: map[string]di.Service{
+					"handler": {
+						Constructor: di.Constructor{Func: appPkg + ".NewHandlerA"},
+						Tags:        []di.ServiceTag{{Name: "handler"}},
+					},
+					id:          consumer(tt.concrete, false),
+					"interface": consumer(tt.other, tt.spread),
+				}}
+				if tt.wantError != "" {
+					assertCodegen(t, cfg, nil, nil, []string{
+						`tag "handler": cannot infer element_type`,
+						`service "` + id + `" arg[0]`, "*" + appPkg + ".HandlerA",
+						`service "interface" arg[0]`, tt.wantError,
+					})
+					return
+				}
+				assertCodegen(t, cfg, []string{
+					"iter.Seq2[string, *app.HandlerA]",
+					"arg0_tagged_handler := []app.Handler{}",
+				}, []string{"localHandler"}, nil)
+			})
+		}
+	}
+}
+
+func TestUnsupportedTagElementType(t *testing.T) {
+	cfg := &di.Config{Services: map[string]di.Service{
+		"group": {
+			Constructor: di.Constructor{
+				Func: "github.com/gendi-org/gendi/generator/testdata/app.NewCallbackSlice",
+				Args: []di.Argument{{Kind: di.ArgTagged, Value: "callback", SourceLoc: srcloc.NewLocation("gendi.yaml", 6, 14)}},
+			},
+			Public: true,
+		},
+	}}
+	assertCodegen(t, cfg, nil, nil, []string{`gendi.yaml:6:14: tag "callback": instantiate MakeSeq2[func()]`})
+}

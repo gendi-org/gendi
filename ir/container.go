@@ -229,7 +229,7 @@ type Argument struct {
 
 	// Value based on kind
 	Service     *Service         // For ServiceRef; for Tagged, the sequence of the tag after desugar
-	Conversion  *SliceConversion // For ServiceRef. Nil permits direct assignment.
+	Conversion  *SliceConversion // For a service reference or a tagged slice.
 	Parameter   *Parameter       // For ParamRef
 	Tag         *Tag             // For Tagged
 	TagShape    TagShape         // For Tagged: the shape that the parameter type selects

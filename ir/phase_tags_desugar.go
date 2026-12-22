@@ -5,6 +5,7 @@ import (
 	"go/types"
 
 	di "github.com/gendi-org/gendi"
+	"github.com/gendi-org/gendi/srcloc"
 	"github.com/gendi-org/gendi/xmaps"
 )
 
@@ -24,6 +25,13 @@ const (
 // the sequence service of its tag through Argument.Service.
 type tagDesugarPhase struct {
 	resolver TypeResolver
+}
+
+// canInstantiate reports whether createTagService supports the element type.
+// The resolver does not find literals of function, struct, and interface types.
+func (p *tagDesugarPhase) canInstantiate(elem types.Type) bool {
+	_, err := p.resolver.LookupType(types.TypeString(elem, nil))
+	return err == nil
 }
 
 func (p *tagDesugarPhase) createTagService(tag *Tag, entries []*ServiceTag) (*Service, error) {
@@ -82,13 +90,13 @@ func (p *tagDesugarPhase) Apply(_ *di.Config, container *Container) error {
 		if !builder.needsCollection() {
 			continue
 		}
-		entries, err := builder.collectionEntries()
+		entries, err := builder.collectionEntries(p.canInstantiate)
 		if err != nil {
 			return err
 		}
 		svc, err := p.createTagService(builder.tag, entries)
 		if err != nil {
-			return fmt.Errorf("tag %q: %w", name, err)
+			return srcloc.WrapError(builder.elementTypeLoc(), fmt.Sprintf("tag %q", name), err)
 		}
 		container.Services[svc.ID] = svc
 		builder.bind(svc)

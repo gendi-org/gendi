@@ -1,0 +1,72 @@
+services:
+  list:
+    constructor:
+      func: "test/lib.NewList"
+    tags:
+      - "defined"
+
+  ints:
+    constructor:
+      func: "test/lib.NewInts"
+    tags:
+      - "unnamed"
+
+  closer:
+    constructor:
+      func: "test/lib.NewCloser"
+    tags:
+      - "closer"
+
+  describe_defined:
+    constructor:
+      func: "test/lib.Describe"
+      args:
+        - "!tagged:defined"
+        - "!tagged:defined"
+        - "!tagged:defined"
+    public: true
+
+  describe_unnamed:
+    constructor:
+      func: "test/lib.Describe"
+      args:
+        - "!tagged:unnamed"
+        - "!tagged:unnamed"
+        - "!tagged:unnamed"
+    public: true
+
+  closers:
+    constructor:
+      func: "test/lib.CountClosers"
+      args:
+        - "!tagged:closer"
+        - "!tagged:closer"
+    public: true
+
+  words:
+    constructor:
+      func: "test/lib.NewWords"
+    tags:
+      - "words"
+
+  count_words:
+    constructor:
+      func: "test/lib.CountWords"
+      args:
+        - "!tagged:words"
+        - "!tagged:words"
+    public: true
+
+  callbacks:
+    constructor:
+      func: "test/lib.NewCallbacks"
+    tags:
+      - "callbacks"
+
+  count_callbacks:
+    constructor:
+      func: "test/lib.CountCallbacks"
+      args:
+        - "!tagged:callbacks"
+        - "!tagged:callbacks"
+    public: true

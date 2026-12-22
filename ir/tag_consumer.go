@@ -29,3 +29,13 @@ func (c tagConsumer) mismatch(elem types.Type) error {
 	return srcloc.Errorf(c.loc, "service %q arg[%d]: tag %q: element type %s must be identical to %s: a map or a sequence does not convert its elements",
 		c.serviceID, c.index, c.arg.Tag.Name, elem, c.elem)
 }
+
+func (c tagConsumer) resolveSlice() {
+	elem := c.arg.Tag.ElementType
+	if !types.Identical(elem, c.elem) {
+		elem = unwrapPrivateAliases(c.elem)
+	}
+	// The target is an unnamed slice: the named type of the parameter can be
+	// private to another package.
+	c.arg.Conversion = &SliceConversion{Target: types.NewSlice(elem), CopyElements: true}
+}
