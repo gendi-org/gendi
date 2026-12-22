@@ -3,26 +3,23 @@ package ir
 import (
 	"go/types"
 	"testing"
-
-	di "github.com/gendi-org/gendi"
 )
 
 func TestAutoTagPhaseAddsTags(t *testing.T) {
 	iface := types.NewInterfaceType(nil, nil)
 	iface.Complete()
 
-	tag := &Tag{
-		Name:        "auto.tag",
-		ElementType: iface,
-	}
-
 	container := NewContainer()
-	container.tags["auto.tag"] = tag
+	builder := container.tagBuilderFor("auto.tag")
+	tag := builder.tag
+	tag.ElementType = iface
+	tag.Autoconfigure = true
 
 	aliasTarget := &Service{ID: "svc.target", Type: types.Typ[types.Int], Autoconfigure: true}
 
 	svcOne := &Service{ID: "svc.one", Type: types.Typ[types.String], Autoconfigure: true}
-	svcTwo := &Service{ID: "svc.two", Type: types.Typ[types.Int], Autoconfigure: true, Tags: []*ServiceTag{{Tag: tag}}}
+	svcTwo := &Service{ID: "svc.two", Type: types.Typ[types.Int], Autoconfigure: true}
+	builder.addEntry(&ServiceTag{Service: svcTwo, Key: "two"})
 	svcInner := &Service{ID: "svc.inner", Type: types.Typ[types.Int], Autoconfigure: false}
 	svcAlias := &Service{ID: "svc.alias", Type: types.Typ[types.Int], Alias: aliasTarget, Autoconfigure: true}
 	svcOptOut := &Service{ID: "svc.optout", Type: types.Typ[types.String], Autoconfigure: false}
@@ -35,16 +32,13 @@ func TestAutoTagPhaseAddsTags(t *testing.T) {
 		svcOptOut.ID: svcOptOut,
 	}
 
-	cfg := &di.Config{
-		Tags: map[string]di.Tag{
-			"auto.tag": {Autoconfigure: true},
-		},
-	}
-
-	if err := (&autoTagPhase{}).Apply(cfg, container); err != nil {
+	if err := (&autoTagPhase{}).Apply(nil, container); err != nil {
 		t.Fatalf("autoTagPhase failed: %v", err)
 	}
 
+	if len(tag.Entries) != 2 || tag.Entries[0].Service != svcOne || tag.Entries[1].Service != svcTwo {
+		t.Fatal("expected one automatic and one explicit entry in service ID order")
+	}
 	if !serviceHasTag(svcOne, tag) {
 		t.Fatalf("expected service %q to be auto-tagged", svcOne.ID)
 	}

@@ -13,15 +13,25 @@ import (
 type Container struct {
 	Services   map[string]*Service
 	Parameters map[string]*Parameter
-	tags       map[string]*Tag
+	tags       map[string]*tagBuilder
 }
 
 func NewContainer() *Container {
 	return &Container{
 		Services:   make(map[string]*Service),
 		Parameters: make(map[string]*Parameter),
-		tags:       make(map[string]*Tag),
+		tags:       make(map[string]*tagBuilder),
 	}
+}
+
+// A declaration, a service entry, or a consumer can introduce a tag.
+func (c *Container) tagBuilderFor(name string) *tagBuilder {
+	b := c.tags[name]
+	if b == nil {
+		b = newTagBuilder(name)
+		c.tags[name] = b
+	}
+	return b
 }
 
 func (c *Container) ServiceIDsPostOrder() []string {
@@ -219,7 +229,7 @@ type Argument struct {
 
 	// Value based on kind
 	Service     *Service         // For ServiceRef; for Tagged, the sequence of the tag after desugar
-	Conversion  *SliceConversion // For ServiceRef. Nil permits direct assignment.
+	Conversion  *SliceConversion // For a service reference or a tagged slice.
 	Parameter   *Parameter       // For ParamRef
 	Tag         *Tag             // For Tagged
 	TagShape    TagShape         // For Tagged: the shape that the parameter type selects
@@ -291,8 +301,7 @@ type Tag struct {
 	Public        bool
 	Autoconfigure bool
 	// Entries are the entries of this tag on services, one for each tag
-	// entry: a service that declares the tag twice has two entries. The
-	// desugar phase links them.
+	// entry. A service that declares the tag twice has two entries.
 	Entries []*ServiceTag
 }
 

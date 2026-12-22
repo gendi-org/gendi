@@ -12,16 +12,6 @@ import (
 // A service can refer to a constructor that GenDI resolves later.
 type serviceRefResolverPhase struct{}
 
-func (p *serviceRefResolverPhase) unwrapPrivateAliases(t types.Type) types.Type {
-	for {
-		alias, ok := t.(*types.Alias)
-		if !ok || alias.Obj().Pkg() == nil || alias.Obj().Exported() {
-			return t
-		}
-		t = alias.Rhs()
-	}
-}
-
 func (p *serviceRefResolverPhase) sliceConversion(from, to types.Type) *SliceConversion {
 	src, srcOK := from.Underlying().(*types.Slice)
 	dst, dstOK := to.Underlying().(*types.Slice)
@@ -29,13 +19,10 @@ func (p *serviceRefResolverPhase) sliceConversion(from, to types.Type) *SliceCon
 		return nil
 	}
 
-	target := p.unwrapPrivateAliases(to)
+	target := unwrapPrivateAliases(to)
 	if named, ok := target.(*types.Named); ok && !named.Obj().Exported() {
 		// An unnamed slice also fits a private parameter type in another package.
-		target = dst
-	}
-	if slice, ok := target.(*types.Slice); ok {
-		target = types.NewSlice(p.unwrapPrivateAliases(slice.Elem()))
+		target = unwrapPrivateAliases(dst)
 	}
 	return &SliceConversion{
 		Target:       target,

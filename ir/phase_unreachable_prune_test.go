@@ -15,7 +15,6 @@ func TestPruneUnreachableRemovesServices(t *testing.T) {
 			privateSvc.ID: privateSvc,
 			sharedDep.ID:  sharedDep,
 		},
-		tags: map[string]*Tag{},
 	}
 
 	_ = (&unreachablePrunePhase{}).Apply(nil, container)
@@ -34,28 +33,21 @@ func TestPruneUnreachableRemovesServices(t *testing.T) {
 	}
 }
 
-func TestPruneUnreachableFiltersTagServices(t *testing.T) {
-	publicSvc := &Service{ID: "public", Public: true}
-	privateSvc := &Service{ID: "private"}
-	tag := &Tag{
-		Name:   "t",
-		Public: true,
+func TestPruneUnreachableKeepsPublicTagDependencies(t *testing.T) {
+	item := &Service{ID: "item"}
+	collection := &Service{
+		ID:           tagServicePrefix + "t",
+		Public:       true,
+		Dependencies: []*Service{item},
 	}
-	tag.Entries = []*ServiceTag{{Tag: tag, Service: privateSvc}}
+	container := NewContainer()
+	container.Services[item.ID] = item
+	container.Services[collection.ID] = collection
 
-	container := &Container{
-		Services: map[string]*Service{
-			publicSvc.ID:  publicSvc,
-			privateSvc.ID: privateSvc,
-		},
-		tags: map[string]*Tag{
-			tag.Name: tag,
-		},
+	if err := (&unreachablePrunePhase{}).Apply(nil, container); err != nil {
+		t.Fatal(err)
 	}
-
-	_ = (&unreachablePrunePhase{}).Apply(nil, container)
-
-	if len(tag.Entries) != 1 || tag.Entries[0].Service.ID != privateSvc.ID {
-		t.Fatalf("expected tag services to be filtered to reachable ones")
+	if container.Services[item.ID] != item || container.Services[collection.ID] != collection {
+		t.Fatal("expected the public tag and its service to remain reachable")
 	}
 }

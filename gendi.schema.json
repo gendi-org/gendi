@@ -52,7 +52,7 @@
         "properties": {
           "element_type": {
             "type": "string",
-            "description": "Go type of tagged services (required when public or autoconfigure is true)"
+            "description": "Go type of tagged services. Public tags and tags with autoconfigure require this type. If you omit it, GenDI infers the type from all consumers."
           },
           "sort_by": {
             "type": "string",

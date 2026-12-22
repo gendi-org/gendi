@@ -32,14 +32,10 @@ func (p *tagPhase) Apply(cfg *di.Config, container *Container) error {
 		if tag.Public && tag.ElementType == "" {
 			return srcloc.Errorf(tag.SourceLoc, "tag %q public requires element_type", name)
 		}
-		irTag := &Tag{
-			Name:          name,
-			SortBy:        tag.SortBy,
-			Public:        tag.Public,
-			Autoconfigure: tag.Autoconfigure,
-		}
-
-		// ElementType is now optional - can be inferred from constructor arguments
+		irTag := container.tagBuilderFor(name).tag
+		irTag.SortBy = tag.SortBy
+		irTag.Public = tag.Public
+		irTag.Autoconfigure = tag.Autoconfigure
 		if tag.ElementType != "" {
 			elemType, err := p.resolver.LookupType(tag.ElementType)
 			if err != nil {
@@ -52,8 +48,6 @@ func (p *tagPhase) Apply(cfg *di.Config, container *Container) error {
 			}
 			irTag.ElementType = elemType
 		}
-
-		container.tags[name] = irTag
 	}
 	return nil
 }

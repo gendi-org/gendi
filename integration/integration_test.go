@@ -195,6 +195,10 @@ func TestWorkflow(t *testing.T) {
 				"seq:\n- /users: users\n- handler.orders: orders\n- handler.health: logged health\n",
 		},
 		{
+			name:           "tag_type_inference",
+			expectedOutput: "1 1 lib.List\n1 1 []int\n2\n2\n2\n",
+		},
+		{
 			name: "tagged_private_types",
 			expectedOutput: "list: orders, users, users\n" +
 				"routes:\n- orders: orders\n- /members: users\n- /users: users\n" +

@@ -353,6 +353,18 @@ type such as `type Route string` is not accepted, also when its underlying
 type is `string`. Change the key type of the parameter to `string`. See
 [Collection Shapes](configuration/tags.md#collection-shapes).
 
+## tag "x": cannot infer element_type
+
+```
+tag "part": cannot infer element_type for service "bytes" arg[0] ([][]byte), service "text" arg[0] ([]string)
+```
+
+No consumer requests an element type that all consumers can accept.
+Here one slice needs `[]byte` elements and the other needs `string` elements.
+Use separate tags or change the parameter types. If another type satisfies
+all consumers, set [`element_type`](configuration/tags.md#declared-and-implicit-tags)
+to that type.
+
 ## tag "x": element type A must be identical to B
 
 ```

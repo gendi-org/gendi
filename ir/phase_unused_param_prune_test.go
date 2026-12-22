@@ -33,7 +33,6 @@ func TestPruneUnusedParamsRemovesUnreferenced(t *testing.T) {
 			usedParam.Name:   usedParam,
 			unusedParam.Name: unusedParam,
 		},
-		tags: map[string]*Tag{},
 	}
 
 	_ = (&unusedParamPrunePhase{}).Apply(cfg, container)
@@ -73,7 +72,6 @@ func TestPruneUnusedParamsKeepsAllWhenAllUsed(t *testing.T) {
 	container := &Container{
 		Services:   map[string]*Service{svc.ID: svc},
 		Parameters: map[string]*Parameter{p1.Name: p1, p2.Name: p2},
-		tags:       map[string]*Tag{},
 	}
 
 	_ = (&unusedParamPrunePhase{}).Apply(cfg, container)
@@ -98,7 +96,6 @@ func TestPruneUnusedParamsRemovesAllWhenNoServices(t *testing.T) {
 		Parameters: map[string]*Parameter{
 			"orphan": {Name: "orphan"},
 		},
-		tags: map[string]*Tag{},
 	}
 
 	_ = (&unusedParamPrunePhase{}).Apply(cfg, container)

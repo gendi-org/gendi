@@ -179,7 +179,7 @@ func TestServicePhaseSortKey(t *testing.T) {
 				},
 			}
 			container := NewContainer()
-			container.tags["handler"] = &Tag{Name: "handler", SortBy: "priority"}
+			container.tagBuilderFor("handler").tag.SortBy = "priority"
 
 			err := (&servicePhase{}).Apply(cfg, container)
 			if tt.wantErr != "" {

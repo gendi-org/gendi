@@ -68,36 +68,31 @@ func makePkgVar(pkgPath, name string, typ types.Type) types.Object {
 	return types.NewVar(token.NoPos, pkg, name, typ)
 }
 
-func TestTaggedElementTypeAssignable(t *testing.T) {
-	container := NewContainer()
-	r := newTestArgResolver(&testResolver{})
-	arg := di.Argument{Kind: di.ArgTagged, Value: "tag.test"}
-
-	if _, err := r.resolve(container, noResolve, "svc.one", 0, arg, types.NewSlice(types.Typ[types.Int])); err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-
-	emptyIface := types.NewInterfaceType(nil, nil)
-	emptyIface.Complete()
-	if _, err := r.resolve(container, noResolve, "svc.two", 0, arg, types.NewSlice(emptyIface)); err != nil {
-		t.Fatalf("expected assignable element type, got %v", err)
-	}
-}
-
-func TestTaggedElementTypeNotAssignable(t *testing.T) {
-	container := NewContainer()
-	r := newTestArgResolver(&testResolver{})
-	arg := di.Argument{Kind: di.ArgTagged, Value: "tag.test"}
-
-	emptyIface := types.NewInterfaceType(nil, nil)
-	emptyIface.Complete()
-	if _, err := r.resolve(container, noResolve, "svc.one", 0, arg, types.NewSlice(emptyIface)); err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-
-	_, err := r.resolve(container, noResolve, "svc.two", 0, arg, types.NewSlice(types.Typ[types.Int]))
-	if err == nil || !strings.Contains(err.Error(), "not assignable") {
-		t.Fatalf("expected element type mismatch error, got %v", err)
+func TestDeclaredTagElementType(t *testing.T) {
+	intType := types.Typ[types.Int]
+	empty := types.NewInterfaceType(nil, nil).Complete()
+	for _, tt := range []struct {
+		name             string
+		declared, target types.Type
+		wantErr          bool
+	}{
+		{name: "assignable", declared: intType, target: empty},
+		{name: "cannot narrow a declared interface", declared: empty, target: intType, wantErr: true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			container := NewContainer()
+			container.tagBuilderFor("test").tag.ElementType = tt.declared
+			r := newTestArgResolver(&testResolver{})
+			arg := di.Argument{Kind: di.ArgTagged, Value: "test"}
+			_, err := r.resolve(container, noResolve, "svc", 0, arg, types.NewSlice(tt.target))
+			if tt.wantErr {
+				if err == nil || !strings.Contains(err.Error(), "not assignable") {
+					t.Fatalf("expected element type mismatch, got %v", err)
+				}
+			} else if err != nil {
+				t.Fatal(err)
+			}
+		})
 	}
 }
 
@@ -332,7 +327,10 @@ func TestResolveTaggedShape(t *testing.T) {
 			if result.TagShape != tt.wantShape {
 				t.Errorf("shape = %d, want %d", result.TagShape, tt.wantShape)
 			}
-			got := container.tags["handler"].ElementType
+			if err := container.tags["handler"].resolveElementType(func(types.Type) bool { return true }); err != nil {
+				t.Fatal(err)
+			}
+			got := result.Tag.ElementType
 			if !types.Identical(got, intType) {
 				t.Errorf("element type = %v, want int", got)
 			}
