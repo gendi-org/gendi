@@ -1740,6 +1740,36 @@ func TestDecoratedTagKeyCodegen(t *testing.T) {
 	}
 }
 
+func TestDeclaredTagElementType(t *testing.T) {
+	const ref = "github.com/gendi-org/gendi/generator/testdata/generics.Ref"
+	for _, tt := range []struct {
+		name, elem, wantError string
+	}{
+		{"nil", "nil", "nil is not a type"},
+		{"constraint", "comparable", "comparable is a type constraint"},
+		{"invalid key", "map[[]int]string", "invalid map key type []int"},
+		{"negative length", "[-1]int", "invalid array length -1"},
+		{"generic alias", ref, "generic type " + ref + " requires 1 type argument(s)"},
+		{"alias instance", ref + "[int]", ""},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg := &di.Config{
+				Tags: map[string]di.Tag{
+					"part": {ElementType: tt.elem, Public: true, SourceLoc: srcloc.NewLocation("gendi.yaml", 3, 17)},
+				},
+				Services: map[string]di.Service{
+					"item": {Constructor: di.Constructor{Func: "github.com/gendi-org/gendi/generator/testdata/app.NewHandlerA"}},
+				},
+			}
+			if tt.wantError != "" {
+				assertCodegen(t, cfg, nil, nil, []string{`gendi.yaml:3:17: tag "part" element_type: ` + tt.wantError})
+				return
+			}
+			assertCodegen(t, cfg, []string{"iter.Seq2[string, generics.Ref[int]]"}, nil, nil)
+		})
+	}
+}
+
 func TestKeyedTaggedCodegen(t *testing.T) {
 	const appPkg = "github.com/gendi-org/gendi/generator/testdata/app"
 

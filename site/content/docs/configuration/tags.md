@@ -36,7 +36,9 @@ tags:
 
 ## Tag Attributes
 
-- **`element_type`**: Go type of tagged services (required when `public: true` or `autoconfigure: true`)
+- **`element_type`**: Go type of tagged services (required when `public: true` or `autoconfigure: true`).
+  Specify a type that can hold values, not a type constraint. Supply all type
+  arguments for a generic type or alias
 - **`sort_by`**: Attribute name for sorting (incompatible with `autoconfigure`;
   cannot be `id`)
 - **`public`**: Generate a public getter for the tagged collection. The getter
