@@ -1,5 +1,7 @@
 package generics
 
+type Ref[T any] = *T
+
 // NewChan creates a new buffered channel of type T.
 func NewChan[T any](bufferSize int) chan T {
 	return make(chan T, bufferSize)

@@ -330,6 +330,21 @@ they both depend on, or to decouple them at the type level: pass the data one
 side actually needs instead of the whole service, or let them communicate over
 a shared channel built by `stdlib.NewChan`.
 
+## tag "x" element_type
+
+```
+tag "part" element_type: nil is not a type
+tag "part" element_type: generic type test/lib.Ref requires 1 type argument(s)
+tag "part" element_type: comparable is a type constraint
+tag "part" element_type: invalid map key type []int
+tag "part" element_type: invalid array length -1
+```
+
+Check the [tag declaration](configuration/tags.md#declared-and-implicit-tags).
+Use a type that can hold values. Supply all type arguments for a generic
+type or alias. A map key must support equality comparisons. An array
+length must be zero or greater.
+
 ## tagged injection requires []T, map[string]T or iter.Seq2[string, T]
 
 ```

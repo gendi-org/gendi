@@ -50,8 +50,17 @@ func (r *Resolver) LookupFunc(pkgPath, name string) (*types.Func, error) {
 // Supports composite types: pointers (*T), slices ([]T), arrays ([N]T),
 // maps (map[K]V), channels (chan T, <-chan T, chan<- T), and named types.
 func (r *Resolver) LookupType(typeStr string) (types.Type, error) {
-	typeStr = strings.TrimSpace(typeStr)
+	t, err := r.parseType(strings.TrimSpace(typeStr))
+	if err != nil {
+		return nil, err
+	}
+	if iface, ok := t.Underlying().(*types.Interface); ok && !iface.IsMethodSet() {
+		return nil, fmt.Errorf("%s is a type constraint", t)
+	}
+	return t, nil
+}
 
+func (r *Resolver) parseType(typeStr string) (types.Type, error) {
 	// Pointer type: *T
 	if strings.HasPrefix(typeStr, "*") {
 		elem, err := r.LookupType(typeStr[1:])
@@ -81,6 +90,9 @@ func (r *Resolver) LookupType(typeStr string) (types.Type, error) {
 		if err != nil {
 			return nil, fmt.Errorf("invalid array size in %q: %w", typeStr, err)
 		}
+		if size < 0 {
+			return nil, fmt.Errorf("invalid array length %d", size)
+		}
 		elem, err := r.LookupType(typeStr[closeBracket+1:])
 		if err != nil {
 			return nil, err
@@ -100,6 +112,9 @@ func (r *Resolver) LookupType(typeStr string) (types.Type, error) {
 		key, err := r.LookupType(keyStr)
 		if err != nil {
 			return nil, fmt.Errorf("map key type: %w", err)
+		}
+		if !types.Comparable(key) {
+			return nil, fmt.Errorf("invalid map key type %s", key)
 		}
 		val, err := r.LookupType(valStr)
 		if err != nil {
@@ -136,8 +151,11 @@ func (r *Resolver) LookupType(typeStr string) (types.Type, error) {
 	}
 
 	// Basic/universe types (int, string, bool, etc.)
-	if basic := types.Universe.Lookup(typeStr); basic != nil {
-		return basic.Type(), nil
+	if obj := types.Universe.Lookup(typeStr); obj != nil {
+		if _, ok := obj.(*types.TypeName); !ok {
+			return nil, fmt.Errorf("%s is not a type", typeStr)
+		}
+		return obj.Type(), nil
 	}
 
 	// Named type: pkg/path.TypeName or pkg/path.TypeName[T1, T2]
@@ -163,46 +181,46 @@ func (r *Resolver) LookupType(typeStr string) (types.Type, error) {
 
 	baseType := typeObj.Type()
 
-	// Check if the type is generic (has type parameters)
-	named, isNamed := baseType.(*types.Named)
-	if isNamed {
-		typeParams := named.TypeParams()
-		if typeParams != nil && typeParams.Len() > 0 {
-			// Type is generic - must have type arguments
-			if len(typeArgStrs) == 0 {
-				return nil, fmt.Errorf("generic type %s.%s requires %d type argument(s)",
-					pkgPath, name, typeParams.Len())
-			}
-			if len(typeArgStrs) != typeParams.Len() {
-				return nil, fmt.Errorf("generic type %s.%s expects %d type arguments, got %d",
-					pkgPath, name, typeParams.Len(), len(typeArgStrs))
-			}
-
-			// Resolve type arguments
-			typeArgs := make([]types.Type, len(typeArgStrs))
-			for i, argStr := range typeArgStrs {
-				t, err := r.LookupType(argStr)
-				if err != nil {
-					return nil, fmt.Errorf("type argument %d: %w", i, err)
-				}
-				typeArgs[i] = t
-			}
-
-			// Instantiate the generic type
-			instantiated, err := types.Instantiate(nil, named, typeArgs, true)
-			if err != nil {
-				return nil, fmt.Errorf("instantiate %s.%s: %w", pkgPath, name, err)
-			}
-			return instantiated, nil
+	// Both defined types and aliases can have type parameters.
+	var params *types.TypeParamList
+	switch t := baseType.(type) {
+	case *types.Named:
+		params = t.TypeParams()
+	case *types.Alias:
+		params = t.TypeParams()
+	}
+	if params.Len() == 0 {
+		if len(typeArgStrs) > 0 {
+			return nil, fmt.Errorf("type %s.%s is not generic but has type arguments", pkgPath, name)
 		}
+		return baseType, nil
+	}
+	if len(typeArgStrs) == 0 {
+		return nil, fmt.Errorf("generic type %s.%s requires %d type argument(s)", pkgPath, name, params.Len())
+	}
+	if len(typeArgStrs) != params.Len() {
+		return nil, fmt.Errorf("generic type %s.%s expects %d type arguments, got %d",
+			pkgPath, name, params.Len(), len(typeArgStrs))
 	}
 
-	// Non-generic type should not have type arguments
-	if len(typeArgStrs) > 0 {
-		return nil, fmt.Errorf("type %s.%s is not generic but has type arguments", pkgPath, name)
-	}
+	instantiated, _, err := r.instantiate(baseType, pkgPath+"."+name, typeArgStrs)
+	return instantiated, err
+}
 
-	return baseType, nil
+func (r *Resolver) instantiate(base types.Type, name string, args []string) (types.Type, []types.Type, error) {
+	typeArgs := make([]types.Type, len(args))
+	for i, arg := range args {
+		t, err := r.LookupType(arg)
+		if err != nil {
+			return nil, nil, fmt.Errorf("type argument %d: %w", i, err)
+		}
+		typeArgs[i] = t
+	}
+	instance, err := types.Instantiate(nil, base, typeArgs, true)
+	if err != nil {
+		return nil, nil, fmt.Errorf("instantiate %s: %w", name, err)
+	}
+	return instance, typeArgs, nil
 }
 
 // findMatchingBracket finds the index of the closing bracket that matches
@@ -274,20 +292,9 @@ func (r *Resolver) InstantiateFunc(fn *types.Func, typeArgStrs []string) (*types
 			fn.Name(), typeParams.Len(), len(typeArgStrs))
 	}
 
-	// Resolve type argument strings to types
-	typeArgs := make([]types.Type, len(typeArgStrs))
-	for i, typeStr := range typeArgStrs {
-		t, err := r.LookupType(typeStr)
-		if err != nil {
-			return nil, nil, fmt.Errorf("type argument %d: %w", i, err)
-		}
-		typeArgs[i] = t
-	}
-
-	// Instantiate the generic signature
-	instantiated, err := types.Instantiate(nil, sig, typeArgs, true)
+	instantiated, typeArgs, err := r.instantiate(sig, fn.Name(), typeArgStrs)
 	if err != nil {
-		return nil, nil, fmt.Errorf("instantiate %s: %w", fn.Name(), err)
+		return nil, nil, err
 	}
 
 	instSig, ok := instantiated.(*types.Signature)

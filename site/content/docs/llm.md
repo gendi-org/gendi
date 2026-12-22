@@ -212,6 +212,7 @@ checks defaults against the range of the target architecture.
 - A public tag generates
   `GetTaggedWith<Tag>() (iter.Seq2[string, T], error)` and
   `MustTaggedWith<Tag>()`; use `maps.Collect` for a map
+- Supply all type arguments for a generic type or alias in `element_type`
 
 ## Spread Rules
 
