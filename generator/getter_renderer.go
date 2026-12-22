@@ -37,8 +37,8 @@ func (g *aliasGetterRenderer) render(b *bytes.Buffer, rnd *ContainerRenderer, ct
 		return fmt.Errorf("unknown alias target %q", svc.aliasTarget)
 	}
 
-	fmt.Fprintf(b, "func (c *%s) %s() (%s, error) {\n", rnd.containerName, getter, getterTypeStr)
-	fmt.Fprintf(b, "\treturn c.%s()\n", target.privateGetterName)
+	fmt.Fprintf(b, "%s {\n", rnd.methodSignature(getter, getterTypeStr))
+	fmt.Fprintf(b, "\treturn %s\n", rnd.call(target.privateGetterName))
 	b.WriteString("}\n\n")
 	return nil
 }
@@ -50,14 +50,14 @@ type sharedPtrGetterRenderer struct{}
 func (g *sharedPtrGetterRenderer) render(b *bytes.Buffer, rnd *ContainerRenderer, _ *GenContext, svc *serviceDef) error {
 	getter := svc.privateGetterName
 	getterTypeStr := rnd.importManager.typeString(svc.GetterType())
-	fieldName := rnd.identGenerator.Field(svc.id)
+	fieldName := rnd.receiver + "." + rnd.identGenerator.Field(svc.id)
 
-	fmt.Fprintf(b, "func (c *%s) %s() (%s, error) {\n", rnd.containerName, getter, getterTypeStr)
-	fmt.Fprintf(b, "\tif c.%s != nil {\n\t\treturn c.%s, nil\n\t}\n", fieldName, fieldName)
-	fmt.Fprintf(b, "\tres, err := %s\n", rnd.getterBuildExpr(svc))
-	fmt.Fprintf(b, "\tif err != nil {\n")
-	fmt.Fprintf(b, "\t\treturn nil, err\n\t}\n")
-	fmt.Fprintf(b, "\tc.%s = res\n", fieldName)
+	fmt.Fprintf(b, "%s {\n", rnd.methodSignature(getter, getterTypeStr))
+	fmt.Fprintf(b, "\tif %s != nil {\n\t\treturn %s, nil\n\t}\n", fieldName, fieldName)
+	fmt.Fprintf(b, "\tres, %s := %s\n", rnd.errName, rnd.getterBuildExpr(svc))
+	fmt.Fprintf(b, "\tif %s != nil {\n", rnd.errName)
+	fmt.Fprintf(b, "\t\treturn nil, %s\n\t}\n", rnd.errName)
+	fmt.Fprintf(b, "\t%s = res\n", fieldName)
 	fmt.Fprintf(b, "\treturn res, nil\n")
 	b.WriteString("}\n\n")
 	return nil
@@ -70,18 +70,18 @@ type sharedValueGetterRenderer struct{}
 func (g *sharedValueGetterRenderer) render(b *bytes.Buffer, rnd *ContainerRenderer, _ *GenContext, svc *serviceDef) error {
 	getter := svc.privateGetterName
 	getterTypeStr := rnd.importManager.typeString(svc.GetterType())
-	fieldName := rnd.identGenerator.Field(svc.id)
+	fieldName := rnd.receiver + "." + rnd.identGenerator.Field(svc.id)
 
-	fmt.Fprintf(b, "func (c *%s) %s() (%s, error) {\n", rnd.containerName, getter, getterTypeStr)
-	fmt.Fprintf(b, "\tvar zero %s\n", getterTypeStr)
-	fmt.Fprintf(b, "\tif c.%sInit {\n", fieldName)
-	fmt.Fprintf(b, "\t\treturn c.%s, nil\n", fieldName)
+	fmt.Fprintf(b, "%s {\n", rnd.methodSignature(getter, getterTypeStr))
+	fmt.Fprintf(b, "\tvar %s %s\n", rnd.zeroName, getterTypeStr)
+	fmt.Fprintf(b, "\tif %sInit {\n", fieldName)
+	fmt.Fprintf(b, "\t\treturn %s, nil\n", fieldName)
 	fmt.Fprintf(b, "\t}\n")
-	fmt.Fprintf(b, "\tres, err := %s\n", rnd.getterBuildExpr(svc))
-	fmt.Fprintf(b, "\tif err != nil {\n")
-	fmt.Fprintf(b, "\t\treturn zero, err\n\t}\n")
-	fmt.Fprintf(b, "\tc.%s = res\n", fieldName)
-	fmt.Fprintf(b, "\tc.%sInit = true\n", fieldName)
+	fmt.Fprintf(b, "\tres, %s := %s\n", rnd.errName, rnd.getterBuildExpr(svc))
+	fmt.Fprintf(b, "\tif %s != nil {\n", rnd.errName)
+	fmt.Fprintf(b, "\t\treturn %s, %s\n\t}\n", rnd.zeroName, rnd.errName)
+	fmt.Fprintf(b, "\t%s = res\n", fieldName)
+	fmt.Fprintf(b, "\t%sInit = true\n", fieldName)
 	fmt.Fprintf(b, "\treturn res, nil\n")
 	b.WriteString("}\n\n")
 	return nil
@@ -95,7 +95,7 @@ func (g *nonSharedGetterRenderer) render(b *bytes.Buffer, rnd *ContainerRenderer
 	getter := svc.privateGetterName
 	getterTypeStr := rnd.importManager.typeString(svc.GetterType())
 
-	fmt.Fprintf(b, "func (c *%s) %s() (%s, error) {\n", rnd.containerName, getter, getterTypeStr)
+	fmt.Fprintf(b, "%s {\n", rnd.methodSignature(getter, getterTypeStr))
 	fmt.Fprintf(b, "\treturn %s\n", rnd.getterBuildExpr(svc))
 	b.WriteString("}\n\n")
 	return nil

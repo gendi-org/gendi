@@ -34,12 +34,12 @@ func (b *serviceRefBuilder) build(ctx *argBuildContext) (string, []string, error
 		return "", nil, fmt.Errorf("unknown service %q", ctx.argument.Service.ID)
 	}
 
-	call := fmt.Sprintf("c.%s()", dep.privateGetterName)
-	depVar := ctx.rnd.identGenerator.Var(fmt.Sprintf("arg%d", ctx.argIndex), dep.id)
+	call := ctx.rnd.call(dep.privateGetterName)
+	depVar := ctx.rnd.variable(fmt.Sprintf("arg%d", ctx.argIndex), dep.id)
 	var stmts []string
 	if ctx.returnsErr {
 		stmts = append(stmts,
-			fmt.Sprintf("%s, err := %s", depVar, call),
+			fmt.Sprintf("%s, %s := %s", depVar, ctx.rnd.errName, call),
 			serviceArgError(ctx.rnd.importManager, ctx.service.id, ctx.argIndex),
 		)
 	} else {
@@ -55,7 +55,7 @@ func (b *serviceRefBuilder) build(ctx *argBuildContext) (string, []string, error
 		return fmt.Sprintf("%s(%s)", target, depVar), stmts, nil
 	}
 
-	destVar := ctx.rnd.identGenerator.Var(fmt.Sprintf("arg%d_slice", ctx.argIndex), dep.id)
+	destVar := ctx.rnd.variable(fmt.Sprintf("arg%d_slice", ctx.argIndex), dep.id)
 	stmts = append(stmts,
 		fmt.Sprintf("%s := make(%s, len(%s))", destVar, target, depVar),
 		fmt.Sprintf("for idx, item := range %s {", depVar),
@@ -79,17 +79,16 @@ func (b *taggedBuilder) build(ctx *argBuildContext) (string, []string, error) {
 		return "", nil, fmt.Errorf("unknown service %q", arg.Service.ID)
 	}
 	im := ctx.rnd.importManager
-	ig := ctx.rnd.identGenerator
-
-	seqVar := ig.Var(fmt.Sprintf("arg%d_tagged", ctx.argIndex), arg.Tag.Name)
+	seqPrefix := fmt.Sprintf("arg%d_tagged", ctx.argIndex)
 	if arg.TagShape == ir.TagShapeSlice {
-		seqVar = ig.Var(fmt.Sprintf("arg%d_seq", ctx.argIndex), arg.Tag.Name)
+		seqPrefix = fmt.Sprintf("arg%d_seq", ctx.argIndex)
 	}
-	call := fmt.Sprintf("c.%s()", dep.privateGetterName)
+	seqVar := ctx.rnd.variable(seqPrefix, arg.Tag.Name)
+	call := ctx.rnd.call(dep.privateGetterName)
 	var stmts []string
 	if ctx.returnsErr {
 		stmts = append(stmts,
-			fmt.Sprintf("%s, err := %s", seqVar, call),
+			fmt.Sprintf("%s, %s := %s", seqVar, ctx.rnd.errName, call),
 			serviceArgError(im, ctx.service.id, ctx.argIndex),
 		)
 	} else {
@@ -113,7 +112,7 @@ func (b *taggedBuilder) build(ctx *argBuildContext) (string, []string, error) {
 	default:
 		// The loop converts the elements, and the literal keeps an empty
 		// collection non-nil.
-		destVar := ig.Var(fmt.Sprintf("arg%d_tagged", ctx.argIndex), arg.Tag.Name)
+		destVar := ctx.rnd.variable(fmt.Sprintf("arg%d_tagged", ctx.argIndex), arg.Tag.Name)
 		stmts = append(stmts,
 			fmt.Sprintf("%s := %s{}", destVar, im.typeString(arg.Conversion.Target)),
 			fmt.Sprintf("for _, item := range %s {", seqVar),
@@ -134,11 +133,11 @@ func (b *paramRefBuilder) build(ctx *argBuildContext) (string, []string, error) 
 		return "", nil, err
 	}
 	name := ctx.argument.Parameter.Name
-	paramVar := ctx.rnd.identGenerator.Var(fmt.Sprintf("param%d", ctx.argIndex), name)
+	paramVar := ctx.rnd.variable(fmt.Sprintf("param%d", ctx.argIndex), name)
 	stmts := []string{
-		// c.paramsResolver combines the lookup and the contextual cast for
+		// The parameter resolver combines the lookup and the contextual cast for
 		// this injection site in one call.
-		fmt.Sprintf("%s, err := c.paramsResolver.%s(%q)", paramVar, kind.ResolverMethod(), name),
+		fmt.Sprintf("%s, %s := %s.paramsResolver.%s(%q)", paramVar, ctx.rnd.errName, ctx.rnd.receiver, kind.ResolverMethod(), name),
 		serviceParamError(ctx.rnd.importManager, ctx.service.id, ctx.argIndex, name),
 	}
 
@@ -218,11 +217,11 @@ func (b *fieldAccessBuilder) build(ctx *argBuildContext) (string, []string, erro
 			return "", nil, fmt.Errorf("unknown service %q", fa.Service.ID)
 		}
 
-		call := fmt.Sprintf("c.%s()", dep.privateGetterName)
-		depVar := ctx.rnd.identGenerator.Var(fmt.Sprintf("arg%d", ctx.argIndex), dep.id)
+		call := ctx.rnd.call(dep.privateGetterName)
+		depVar := ctx.rnd.variable(fmt.Sprintf("arg%d", ctx.argIndex), dep.id)
 		if ctx.returnsErr {
 			stmts := []string{
-				fmt.Sprintf("%s, err := %s", depVar, call),
+				fmt.Sprintf("%s, %s := %s", depVar, ctx.rnd.errName, call),
 				serviceArgError(ctx.rnd.importManager, ctx.service.id, ctx.argIndex),
 			}
 			return depVar + "." + fieldChain, stmts, nil

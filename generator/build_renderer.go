@@ -49,8 +49,7 @@ type regularBuildRenderer struct{}
 func (r *regularBuildRenderer) buildSignature(rnd *ContainerRenderer, svc *serviceDef) string {
 	name := rnd.identGenerator.Build(svc.id)
 	retType := rnd.importManager.typeString(svc.typeName)
-	signature := fmt.Sprintf("func (c *%s) %s() (%s, error)", rnd.containerName, name, retType)
-	return signature
+	return rnd.methodSignature(name, retType)
 }
 
 func (r *regularBuildRenderer) render(b *bytes.Buffer, rnd *ContainerRenderer, ctx *GenContext, svc *serviceDef) error {
@@ -60,7 +59,7 @@ func (r *regularBuildRenderer) render(b *bytes.Buffer, rnd *ContainerRenderer, c
 
 	fmt.Fprintf(b, "%s {\n", signature)
 	if returnsErr {
-		fmt.Fprintf(b, "\tvar zero %s\n", retType)
+		fmt.Fprintf(b, "\tvar %s %s\n", rnd.zeroName, retType)
 	}
 
 	stmts, callExpr, err := rnd.constructorCall(ctx, svc, returnsErr)
@@ -71,7 +70,7 @@ func (r *regularBuildRenderer) render(b *bytes.Buffer, rnd *ContainerRenderer, c
 		fmt.Fprintf(b, "\t%s\n", stmt)
 	}
 	if svc.constructor.returnsError {
-		fmt.Fprintf(b, "\tres, err := %s\n", callExpr)
+		fmt.Fprintf(b, "\tres, %s := %s\n", rnd.errName, callExpr)
 		fmt.Fprintf(b, "\t%s\n", serviceConstructorError(rnd.importManager, svc.id))
 		fmt.Fprintf(b, "\treturn res, nil\n")
 	} else {

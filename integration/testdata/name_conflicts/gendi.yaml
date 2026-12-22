@@ -1,0 +1,8 @@
+services:
+  result:
+    constructor:
+      func: "test.NewResult"
+      args:
+        - "!tagged:id"
+        - "!tagged:model"
+    public: true

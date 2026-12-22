@@ -20,6 +20,9 @@ type ContainerRenderer struct {
 	getterRegistry *GetterRegistry
 	inliner        Inliner
 	containerName  string
+	receiver       string
+	errName        string
+	zeroName       string
 }
 
 func NewContainerRenderer(
@@ -38,6 +41,18 @@ func NewContainerRenderer(
 	}
 }
 
+func (r *ContainerRenderer) variable(prefix, id string) string {
+	return r.importManager.localName(r.identGenerator.Var(prefix, id))
+}
+
+func (r *ContainerRenderer) methodSignature(name, result string) string {
+	return fmt.Sprintf("func (%s *%s) %s() (%s, error)", r.receiver, r.containerName, name, result)
+}
+
+func (r *ContainerRenderer) call(method string) string {
+	return r.receiver + "." + method + "()"
+}
+
 func (r *ContainerRenderer) assignNames(ctx *GenContext) error {
 	if err := r.getterRegistry.Assign(ctx.orderedServiceIDs, ctx.services); err != nil {
 		return err
@@ -51,9 +66,11 @@ func (r *ContainerRenderer) assignNames(ctx *GenContext) error {
 }
 
 func (r *ContainerRenderer) renderContainerStruct(b *bytes.Buffer, ctx *GenContext, hasParams bool) error {
+	syncPkg := r.importManager.pkgAlias("sync", "sync")
+	paramsPkg := r.importManager.pkgAlias(parametersPkgPath, "parameters")
 	fmt.Fprintf(b, "type %s struct {\n", r.containerName)
-	fmt.Fprintf(b, "\tmu sync.Mutex\n")
-	fmt.Fprintf(b, "\tparamsResolver *parameters.Resolver\n")
+	fmt.Fprintf(b, "\tmu %s.Mutex\n", syncPkg)
+	fmt.Fprintf(b, "\tparamsResolver *%s.Resolver\n", paramsPkg)
 	fmt.Fprintf(b, "\tonMustCallFailed func(serviceName string, err error)\n")
 
 	for _, id := range ctx.orderedServiceIDs {
@@ -80,25 +97,25 @@ func (r *ContainerRenderer) renderContainerStruct(b *bytes.Buffer, ctx *GenConte
 	fmt.Fprintf(b, "}\n\n")
 
 	// With<Container>ParameterCaster function
-	fmt.Fprintf(b, "func %s(caster parameters.Caster) %sOption {\n", withParameterCasterName(r.containerName), r.containerName)
+	fmt.Fprintf(b, "func %s(caster %s.Caster) %sOption {\n", withParameterCasterName(r.containerName), paramsPkg, r.containerName)
 	fmt.Fprintf(b, "\treturn func(c *%s) {\n", r.containerName)
 	fmt.Fprintf(b, "\t\tc.paramsResolver = c.paramsResolver.WithCaster(caster)\n")
 	fmt.Fprintf(b, "\t}\n")
 	fmt.Fprintf(b, "}\n\n")
 
 	// NewContainer constructor with options
-	fmt.Fprintf(b, "func New%s(params parameters.Provider, opts ...%sOption) *%s {\n", r.containerName, r.containerName, r.containerName)
+	fmt.Fprintf(b, "func New%s(params %s.Provider, opts ...%sOption) *%s {\n", r.containerName, paramsPkg, r.containerName, r.containerName)
 	fmt.Fprintf(b, "\tif params == nil {\n")
 
 	if hasParams {
 		fmt.Fprintf(b, "\t\tparams = %s\n", defaultParametersName(r.containerName))
 	} else {
-		fmt.Fprintf(b, "\t\tparams = parameters.ProviderNullInstance\n")
+		fmt.Fprintf(b, "\t\tparams = %s.ProviderNullInstance\n", paramsPkg)
 	}
 
 	fmt.Fprintf(b, "\t}\n")
 	fmt.Fprintf(b, "\tc := &%s{\n", r.containerName)
-	fmt.Fprintf(b, "\t\tparamsResolver: parameters.NewResolver(params, parameters.StandardCaster{}),\n")
+	fmt.Fprintf(b, "\t\tparamsResolver: %s.NewResolver(params, %s.StandardCaster{}),\n", paramsPkg, paramsPkg)
 	fmt.Fprintf(b, "\t\tonMustCallFailed: func(string, error) {},\n")
 	fmt.Fprintf(b, "\t}\n")
 	fmt.Fprintf(b, "\tfor _, opt := range opts {\n")
@@ -165,10 +182,10 @@ func (r *ContainerRenderer) renderGetter(b *bytes.Buffer, ctx *GenContext, svc *
 	getter := r.getterRegistry.PublicService(svc.id)
 	typeStr := r.importManager.typeString(svc.GetterType())
 
-	fmt.Fprintf(b, "func (c *%s) %s() (%s, error) {\n", r.containerName, getter, typeStr)
-	fmt.Fprintf(b, "\tc.mu.Lock()\n")
-	fmt.Fprintf(b, "\tdefer c.mu.Unlock()\n")
-	fmt.Fprintf(b, "\treturn c.%s()\n", svc.privateGetterName)
+	fmt.Fprintf(b, "%s {\n", r.methodSignature(getter, typeStr))
+	fmt.Fprintf(b, "\t%s.mu.Lock()\n", r.receiver)
+	fmt.Fprintf(b, "\tdefer %s.mu.Unlock()\n", r.receiver)
+	fmt.Fprintf(b, "\treturn %s\n", r.call(svc.privateGetterName))
 	b.WriteString("}\n\n")
 	return nil
 }
@@ -178,11 +195,11 @@ func (r *ContainerRenderer) renderMustGetter(b *bytes.Buffer, ctx *GenContext, s
 	mustGetter := r.getterRegistry.MustService(svc.id)
 	typeStr := r.importManager.typeString(svc.GetterType())
 
-	fmt.Fprintf(b, "func (c *%s) %s() %s {\n", r.containerName, mustGetter, typeStr)
-	fmt.Fprintf(b, "\tres, err := c.%s()\n", getter)
-	fmt.Fprintf(b, "\tif err != nil {\n")
-	fmt.Fprintf(b, "\t\tc.onMustCallFailed(%q, err)\n", svc.id)
-	fmt.Fprintf(b, "\t\tpanic(err)\n")
+	fmt.Fprintf(b, "func (%s *%s) %s() %s {\n", r.receiver, r.containerName, mustGetter, typeStr)
+	fmt.Fprintf(b, "\tres, %s := %s\n", r.errName, r.call(getter))
+	fmt.Fprintf(b, "\tif %s != nil {\n", r.errName)
+	fmt.Fprintf(b, "\t\t%s.onMustCallFailed(%q, %s)\n", r.receiver, svc.id, r.errName)
+	fmt.Fprintf(b, "\t\tpanic(%s)\n", r.errName)
 	fmt.Fprintf(b, "\t}\n")
 	fmt.Fprintf(b, "\treturn res\n")
 	b.WriteString("}\n\n")
@@ -221,10 +238,10 @@ func (r *ContainerRenderer) constructorCall(ctx *GenContext, svc *serviceDef, re
 
 	recv := cons.methodRecvID
 	recvGetter := ctx.services[recv].privateGetterName
-	recvExpr := fmt.Sprintf("c.%s()", recvGetter)
-	recvVar := r.identGenerator.Var("recv", svc.id)
+	recvExpr := r.call(recvGetter)
+	recvVar := r.variable("recv", svc.id)
 	if returnsErr {
-		stmts = append(stmts, fmt.Sprintf("%s, err := %s", recvVar, recvExpr))
+		stmts = append(stmts, fmt.Sprintf("%s, %s := %s", recvVar, r.errName, recvExpr))
 		stmts = append(stmts, serviceReceiverError(r.importManager, svc.id, recv))
 	} else {
 		stmts = append(stmts, fmt.Sprintf("%s, _ := %s", recvVar, recvExpr))
@@ -249,17 +266,22 @@ func (r *ContainerRenderer) buildArg(ctx *GenContext, svc *serviceDef, arg *ir.A
 }
 
 func (r *ContainerRenderer) getterBuildExpr(svc *serviceDef) string {
-	return "c." + r.identGenerator.Build(svc.id) + "()"
+	return r.call(r.identGenerator.Build(svc.id))
 }
 
 func (r *ContainerRenderer) Render(cfg *di.Config, ctx *GenContext, body *bytes.Buffer) error {
-	// The container struct and getters reference these packages by fixed
-	// names; fmt is required separately only when emitted code needs it.
+	// Reserve fixed identifiers before the first import gets a name.
+	r.importManager.ReserveAliases(types.Universe.Names()...)
+	r.importManager.ReserveAliases("init", "res", "idx", "item", "yield")
+	r.importManager.ReserveAliases(r.containerName, r.containerName+"Option", "New"+r.containerName,
+		defaultParametersName(r.containerName), withErrorHandlerName(r.containerName), withParameterCasterName(r.containerName))
+
+	r.receiver = r.importManager.localName("c")
+	r.errName = r.importManager.localName("err")
+	r.zeroName = r.importManager.localName("zero")
 	r.importManager.ReserveImport("sync", "sync")
 	r.importManager.ReserveImport("fmt", "fmt")
 	r.importManager.ReserveImport(parametersPkgPath, "parameters")
-	r.importManager.Require("sync")
-	r.importManager.Require(parametersPkgPath)
 
 	if err := r.assignNames(ctx); err != nil {
 		return fmt.Errorf("assign names: %w", err)

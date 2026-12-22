@@ -74,6 +74,10 @@ func (b *ErrorSnippetBuilder) CustomCondition(condition string) *ErrorSnippetBui
 
 // Build generates the error handling code snippet.
 func (b *ErrorSnippetBuilder) Build() string {
+	return b.build("fmt", "err", "zero")
+}
+
+func (b *ErrorSnippetBuilder) build(fmtPkg, errName, zeroName string) string {
 	// Build the error message format
 	msgParts := []string{"service %q"}
 	msgArgs := []any{b.serviceID}
@@ -93,7 +97,7 @@ func (b *ErrorSnippetBuilder) Build() string {
 	}
 
 	// Determine the condition
-	condition := "err != nil"
+	condition := errName + " != nil"
 	wrappedErr := true
 	if b.customCheck != "" {
 		condition = b.customCheck
@@ -118,47 +122,44 @@ func (b *ErrorSnippetBuilder) Build() string {
 		}
 	}
 	if wrappedErr {
-		fmtArgs = append(fmtArgs, "err")
+		fmtArgs = append(fmtArgs, errName)
 	}
 
-	errCall := fmt.Sprintf("fmt.Errorf(%q, %s)", errorMsg, strings.Join(fmtArgs, ", "))
+	errCall := fmt.Sprintf("%s.Errorf(%q, %s)", fmtPkg, errorMsg, strings.Join(fmtArgs, ", "))
 
 	// Format the final snippet
 	if b.multiline {
-		return fmt.Sprintf("if %s {\n\t\treturn zero, %s\n\t}", condition, errCall)
+		return fmt.Sprintf("if %s {\n\t\treturn %s, %s\n\t}", condition, zeroName, errCall)
 	}
-	return fmt.Sprintf("if %s { return zero, %s }", condition, errCall)
+	return fmt.Sprintf("if %s { return %s, %s }", condition, zeroName, errCall)
 }
 
-// Convenience functions for common error patterns. Each takes the import
-// manager because the emitted snippets rely on the fmt package.
+func (b *ErrorSnippetBuilder) render(im *ImportManager) string {
+	return b.build(im.pkgAlias("fmt", "fmt"), im.localName("err"), im.localName("zero"))
+}
 
 func serviceConstructorError(im *ImportManager, serviceID string) string {
-	im.Require("fmt")
 	return NewErrorSnippet(serviceID).
 		WithContext("constructor").
 		Multiline().
-		Build()
+		render(im)
 }
 
 func serviceArgError(im *ImportManager, serviceID string, argIndex int) string {
-	im.Require("fmt")
 	return NewErrorSnippet(serviceID).
 		WithContext("arg[%d]", argIndex).
-		Build()
+		render(im)
 }
 
 func serviceParamError(im *ImportManager, serviceID string, argIndex int, paramName string) string {
-	im.Require("fmt")
 	return NewErrorSnippet(serviceID).
 		WithContext("arg[%d]", argIndex).
 		WithContext("param %q", paramName).
-		Build()
+		render(im)
 }
 
 func serviceReceiverError(im *ImportManager, serviceID, receiverID string) string {
-	im.Require("fmt")
 	return NewErrorSnippet(serviceID).
 		WithContext("receiver %q", receiverID).
-		Build()
+		render(im)
 }

@@ -45,7 +45,8 @@ func (r *ParametersRenderer) Render(params map[string]di.Parameter, containerNam
 
 	r.importManager.ReserveImport(parametersPkgPath, "parameters")
 
-	fmt.Fprintf(w, "var %s = parameters.NewProviderMap(map[string]any{\n", defaultParametersName(containerName))
+	pkg := r.importManager.pkgAlias(parametersPkgPath, "parameters")
+	fmt.Fprintf(w, "var %s = %s.NewProviderMap(map[string]any{\n", defaultParametersName(containerName), pkg)
 	for _, name := range xmaps.OrderedKeys(params) {
 		param := params[name]
 		lit, err := r.literalExpr(param.Value)

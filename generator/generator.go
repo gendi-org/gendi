@@ -14,6 +14,7 @@ type Options struct {
 	Container     string
 	BuildTags     string
 	OutputPkgPath string
+	OutputNames   []string // Package declarations outside the generated file.
 }
 
 type Generator struct {
@@ -44,7 +45,7 @@ func (g *Generator) assembleOutput(options Options, importManager *ImportManager
 
 func (g *Generator) Generate(options Options, cfg *di.Config, ctx *GenContext) ([]byte, error) {
 	getterRegistry := NewGetterRegistry(g.identGenerator)
-	importManager := NewImportManager(options.OutputPkgPath)
+	importManager := NewImportManager(options.OutputPkgPath, options.OutputNames...)
 	inliner := NewInlinerComposite(
 		NewInlinerMakeSlice(importManager),
 		NewInlinerMakeSeq2(importManager),
